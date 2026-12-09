@@ -1,0 +1,280 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备台账第四批：7 条重复行已清、#502 归位，编号问题其实有 32 条</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备台账第四批：7 条重复行已清、#502 归位，编号问题其实有 32 条</h1><div class="meta">2026/12/4 19:13:21 ｜ 原文镜像</div>
+<blockquote>
+<p>执行人：顾问豆包（代 TRAE，老板授权&quot;你接上 TRAE 的工作&quot;）
+日期：2026-12-04
+分支：<code>feat/equip-ledger-20261204</code>，代码提交 <code>2bf97a0</code>
+生产：3050（<code>192.168.1.77:8080</code>），<strong>已上线</strong></p>
+</blockquote>
+<hr>
+<h2>一、结论先行（3 行）</h2>
+<ol>
+<li>老板批准的两项数据变更<strong>已在生产库执行完毕</strong>：7 条重复合并行标记删除、<code>#502</code> 三列还原，在用设备从 674 降到 <strong>667</strong>，状态 <strong>660 / 5 / 2</strong>。</li>
+<li>生产四类接口交叉校验全绿：分类、产线、位置三处求和均 = 667 = 列表 total = 实际返回条数；<code>#512</code> 已不在列表；<code>#502</code> 三列各归其位。</li>
+<li>一个必须更正的旧结论：<strong>编号问题不是 16 条，是 32 条</strong>——上一批清单的规则只认 <code>/</code> 和 <code>～</code>，漏掉了 <code>V0801-V0803</code> 这种用连字符写的区间，共 24 条。本轮已补规则，<code>/ledger/codes</code> 现在报 A 25 / B 3 / C 4。</li>
+</ol>
+<hr>
+<h2>二、做了什么</h2>
+<h3>2.1 加软删除能力（原表没有这个字段）</h3>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>改动</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>backend/db/core.py</code></td>
+<td><code>CREATE TABLE equipments</code> 增加 <code>deleted_at TEXT</code>；<code>initialize()</code> 里用 <code>PRAGMA table_info</code> 检测缺列后 <code>ALTER TABLE</code>（幂等，可反复启动）</td>
+</tr>
+<tr>
+<td><code>backend/db/equipment.py</code></td>
+<td>10 处查询追加 <code>deleted_at IS NULL</code>：search、get_all、get_by_id、get_by_code、四个 <code>get_distinct_*</code>、Excel 导出</td>
+</tr>
+<tr>
+<td><code>backend/db/statistics.py</code></td>
+<td>8 处追加过滤：总览、分类、产线、位置四个 GROUP BY + 分类统计 + 状态统计</td>
+</tr>
+<tr>
+<td><code>backend/scripts/dedup_20261204.py</code></td>
+<td>新增标记脚本，<code>dry-run</code> 默认 / <code>--apply</code> 执行 / <code>--db</code> 指定库</td>
+</tr>
+</tbody>
+</table>
+<p><code>backend/db/hazards.py:159</code> <strong>刻意不加过滤</strong>：历史隐患要能读出已删设备的设备名，否则隐患详情会变成空白。</p>
+<h3>2.2 判定规则（只动&quot;纯重复&quot;，不碰&quot;待拆&quot;)</h3>
+<ul>
+<li><strong>A1 纯重复 → 标记删除</strong>：该行每个位号在库里都已有独立单台记录。命中 7 条（<code>#512</code>~<code>#518</code>）。</li>
+<li><strong>A2 部分重复 → 不动</strong>：<code>#503 V0852～V0863</code> 只对上 6/12 条单台记录，剩 6 个位号没有对应设备。</li>
+<li><strong>A3 无对应单台 → 不动</strong>：<code>#502</code> 这类是&quot;一行代表多台&quot;，标记删除会直接丢设备，应走拆分而不是删除。</li>
+</ul>
+<h3>2.3 引用检查（标记前必须做，否则会断链）</h3>
+<p>8 条记录（502、512~518）在以下位置全部 <strong>0 引用</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>512~518</th>
+<th>502</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>隐患 by equipment_id</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>隐患 by equipment_code</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>巡检记录 inspection_records</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>巡检计划 inspection_plans</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>保养计划 maintenance_plans</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>子设备 parent_id</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>另确认：隐患表和巡检记录里没有任何 <code>equipment_code</code> 含 <code>/</code> 或 <code>～</code> 的记录，所以本批不动编号本身是安全的。</p>
+<h3>2.4 <code>#502</code> 实际是三列错位，不是两列</h3>
+<p>dry-run 打出的原值：</p>
+<pre><code>code  = 'QBY-40，Q=8m3/h'
+name  = 'P08011-P0812'
+model = '2'
+</code></pre>
+<p><code>model</code> 里的 <code>'2'</code> 不是型号，是台数。按&quot;每个值回到该在的列&quot;还原：</p>
+<pre><code>code  = 'P08011-P0812'
+name  = '气动隔膜泵'
+model = 'QBY-40，Q=8m3/h'
+</code></pre>
+<p>目标编号 <code>P08011-P0812</code> 在库中无冲突（改前已校验）。类别 <code>主要生产设备</code> 保留原值。</p>
+<hr>
+<h2>三、验收证据</h2>
+<h3>3.1 生产接口（<code>192.168.1.77:8080</code>）</h3>
+<pre><code>统计: 总667 正常660 维修5 报废2
+  分类求和 667  一致=True
+  产线求和 667  一致=True
+  位置求和 667  一致=True
+列表 total: 667
+实际返回: 667
+含 #512? False
+#502: {'code': 'P08011-P0812', 'name': '气动隔膜泵', 'model': 'QBY-40，Q=8m3/h'}
+</code></pre>
+<h3>3.2 生产页面（Edge + Playwright，JS 报错 0）</h3>
+<table>
+<thead>
+<tr>
+<th>页面</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/ledger</code></td>
+<td>卡片 667 / 660 / 5 / 2，提示&quot;共 667 条&quot;</td>
+</tr>
+<tr>
+<td><code>/ledger/codes</code></td>
+<td>&quot;667 台里有 32 条编号不能用&quot;，A 25 / B 3 / C 4，A 类标注&quot;部分重复 1 条 · 无对应单台 24 条&quot;</td>
+</tr>
+<tr>
+<td><code>/qrcodes</code></td>
+<td>667 张二维码卡片，667 张图片 <code>naturalWidth &gt; 0</code> 全部加载成功</td>
+</tr>
+<tr>
+<td><code>/mobile/inspect</code></td>
+<td>待巡检 7 台，列表正常</td>
+</tr>
+<tr>
+<td><code>/mobile/inspect/form?id=502</code></td>
+<td>显示 <code>P08011-P0812</code> / 气动隔膜泵 / 主要生产设备 / 位置待补</td>
+</tr>
+</tbody>
+</table>
+<p>截图：<code>docs/顾问-青云/验收截图-20261204/</code></p>
+<ul>
+<li><code>ledger-10-生产去重后667.png</code></li>
+<li><code>codes-03-生产去重后.png</code></li>
+<li><code>inspect-10-502归位后扫码.png</code></li>
+</ul>
+<h3>3.3 库层</h3>
+<pre><code>总行: 674   已标记: 7   在用: 667
+标记的 id: [512, 513, 514, 515, 516, 517, 518]
+#502: ('P08011-P0812', '气动隔膜泵', 'QBY-40，Q=8m3/h')
+deleted_at 列存在: True
+</code></pre>
+<hr>
+<h2>四、生产部署</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>传输方式</td>
+<td>I7-2 <code>python -m http.server 8099</code> → 3050 <code>Invoke-WebRequest</code> 拉取，用完已关端口</td>
+</tr>
+<tr>
+<td>部署文件</td>
+<td><code>db/core.py</code>(23853B)、<code>db/equipment.py</code>(32463B)、<code>db/statistics.py</code>(5632B)、<code>scripts/dedup_20261204.py</code>(5423B)、<code>static/codes.js</code>(6871B)</td>
+</tr>
+<tr>
+<td>旧文件备份</td>
+<td><code>backup\deploy-20261204\</code> 下 4 个 <code>*.before-dedup</code></td>
+</tr>
+<tr>
+<td>补列方式</td>
+<td>重启服务，<code>initialize()</code> 自动 <code>ALTER TABLE</code>，已在重启后确认列存在</td>
+</tr>
+<tr>
+<td>服务重启</td>
+<td><code>restart-8080.ps1</code> 自提权执行，新 PID 22540，<code>/api/statistics</code> 正常</td>
+</tr>
+<tr>
+<td>数据快照</td>
+<td><code>equipment.before-dedup-20261204.db</code>（774144B，674 台 / 667-5-2 / 隐患 19 / 巡检 11）</td>
+</tr>
+</tbody>
+</table>
+<h3>回滚</h3>
+<pre><code>1) 停 8080
+2) 删 backend\equipment.db 的 -wal / -shm
+3) 用 equipment.before-dedup-20261204.db 覆盖 backend\equipment.db
+4) 用 backup\deploy-20261204\*.before-dedup 覆盖对应 4 个文件，重启
+</code></pre>
+<p>代码层面软删除是纯增量（多一列 + 多几条 WHERE），回滚文件即可，不需要改库。</p>
+<hr>
+<h2>五、更正：编号问题 16 条 → 32 条</h2>
+<p>上一批（<code>WO-EQUIP-20261204-03</code>）报的是&quot;16 条编号异常&quot;。本轮补 <code>codes.js</code> 规则时发现有<strong>规则盲区</strong>：</p>
+<ul>
+<li>旧规则认 <code>/</code> 与 <code>～</code> 分隔的多位号，<strong>不认 <code>-</code></strong>。</li>
+<li>库里实际存在 24 条形如 <code>P0823-P0826</code>、<code>V0801-V0803</code>、<code>R0801-R0802</code>、<code>X0801-X0802</code>、<code>W0804-W0808</code> 的区间编号，全部被漏掉。</li>
+</ul>
+<p>补规则时踩了一次误伤：第一版正则 <code>^[A-Za-z]{1,4}\d{2,}-[A-Za-z]{0,4}\d{2,}$</code> 之外还试过更宽的写法，一度把 A 类从 1 条吹到 25 条。最终版要求<strong>连字符前半也必须是&quot;字母+数字&quot;</strong>，这样 <code>QBY-40</code>（前半纯字母）不会被误判，<code>P08011-P0812</code>（前半 P08011）能正确识别。</p>
+<p>补规则后的真实分布：</p>
+<table>
+<thead>
+<tr>
+<th>类</th>
+<th>条数</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 合并行</td>
+<td>25</td>
+<td>一行代表多台。其中 <strong>A1 纯重复 0 条</strong>（已删完）、A2 部分重复 1 条（#503）、A3 无对应单台 24 条</td>
+</tr>
+<tr>
+<td>B 占位</td>
+<td>3</td>
+<td><code>#115 移动泵（报告未给位号）</code>、<code>#248 导热油管道 待编</code>、<code>#259 搅拌电机（分散机配套）待赋</code></td>
+</tr>
+<tr>
+<td>C 规格当编号</td>
+<td>4</td>
+<td><code>#508</code>、<code>#509</code>、<code>#510</code>、<code>#531</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>这 24 条 A3 是最大的一笔待办</strong>：它们代表 24 段位号区间，按区间推算至少还有 50~60 台设备躺在合并行里没单独建记录。这不是&quot;清理&quot;能解决的，是&quot;补录&quot;。</p>
+<hr>
+<h2>六、没做的（老板已明确）</h2>
+<ul>
+<li><strong>二维码打印：不做</strong>。能力已具备（667 张、约 25 页 A4），等老板发话。</li>
+<li><strong>A3 24 条拆分</strong>：需要现场按位号核对台数，不能凭区间推。</li>
+<li><strong><code>#503 V0852～V0863</code></strong>：6 个位号已有单台（叫&quot;阻聚剂罐&quot;）、6 个没有，且有名称冲突（合并行叫&quot;引发剂罐&quot;），必须现场核。</li>
+<li><strong>B 类 3 条 + C 类 4 条</strong>：等现场给位号 / 等确认规格归属。</li>
+</ul>
+<hr>
+<h2>七、顺带发现（未处理，记录备查）</h2>
+<p>3050 启动日志：</p>
+<pre><code>[启动] 数据库统计: 设备 674 台, 图片 0 张, 保养计划 0 项, 维护计划 0 项
+</code></pre>
+<p>设备数 674 是重启瞬间（去重前）的快照，正常。但&quot;保养计划 0 项&quot;与对外口径&quot;30 项保养计划 / 15 项巡检计划&quot;不符，需要确认启动日志读的是哪张表——不排除它读的是 <code>maintenance_plans</code> 而实际计划存在别的表里。<strong>本轮不动</strong>，另开一条查。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
