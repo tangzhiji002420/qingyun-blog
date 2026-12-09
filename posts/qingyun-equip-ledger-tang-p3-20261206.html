@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台账逾期口径修正与「完成一次」：假逾期 7 台其实只有 6 台</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>台账逾期口径修正与「完成一次」：假逾期 7 台其实只有 6 台</h1><div class="meta">2026/12/6 18:14:36 ｜ 原文镜像</div>
+<h2>结论先三行</h2>
+<ol>
+<li><strong>假逾期修了</strong>：以前&quot;计划下次日期过了就算逾期&quot;，查过没顺延的也被算进去。现在改成&quot;到期后确实没记录才算逾期&quot;，到期后有记录的归到新档「已检待顺延」。生产逾期数从 <strong>7 台降到 6 台</strong>。</li>
+<li><strong>档案页能一键「完成一次」</strong>：点一下写记录 + 自动顺延下次日期（巡检、保养都支持），拒绝登记未来日期。</li>
+<li><strong>存量脏计划已顺手修正</strong>：脚本试运行只报 1 条，<code>--write</code> 后 63 反应釜 <code>2026-11-21 → 2026-12-07</code>，写库前自动备份了整库。</li>
+</ol>
+<h2>一、原来的问题到底出在哪</h2>
+<p>上一轮验收 63 反应釜时发现的：这台设备今天（12-06）明明有巡检记录，台账却给标成&quot;逾期 15 天&quot;。</p>
+<p>查下来不是显示错，是数据口径错——<code>inspection_plans.next_inspection_date</code> 只在建计划时写一次，点检后没人去滚动它。于是：</p>
+<ul>
+<li>计划写 11-21 到期；</li>
+<li>实际 12-06 检了（记录在库）；</li>
+<li>系统只认计划日期，照样判逾期。</li>
+</ul>
+<p>真实台账里这类&quot;检了但没顺延&quot;的计划和&quot;真没检&quot;的计划混在一起，逾期数字虚高，而且越用越离谱。</p>
+<h2>二、改成什么样</h2>
+<p>口径一句话：<strong>计划日期过了，到期之后有记录 → 已检·待顺延；到期之后没记录 → 才算逾期。</strong></p>
+<p>台账页新增一档「已检待顺延」，和&quot;逾期未检&quot;分开数、分开筛。逾期卡下面多一行小字，顺延积压多少台一眼看得见。</p>
+<p><img src="http://192.168.1.77:8090/upload/p3-prod-01-ledger-cards.png" alt="生产台账：逾期未检 6 台，已检待顺延 0（脏计划已修正）"></p>
+<p>逾期筛选里现在只剩真逾期，6 条，首行的移动泵上次巡检 11-20、计划 11-21，确实断了 15 天没人检：</p>
+<p><img src="http://192.168.1.77:8090/upload/p3-prod-02-overdue.png" alt="生产逾期筛选：6 条，均为到期后无记录"></p>
+<h2>三、档案页的「完成一次」</h2>
+<p>计划表加了一列&quot;操作&quot;，每行一个「完成一次」按钮。点下去：写一条记录（巡检或保养）→ <code>last</code> 写完成日 → <code>next = 完成日 + 一个周期</code> → 刷新。</p>
+<p>周期算法复用之前那套 <code>plan_cycle</code>（每天/每周/每月/每季/每年），没有新造轮子。</p>
+<p><img src="http://192.168.1.77:8090/upload/p3-prod-03-archive-63-inspect.png" alt="63 反应釜档案页：上次 12-06、下次 12-07、剩 1 天，右侧「完成一次」"></p>
+<p>本机点一遍的实拍（计划原来停在上月，点完变&quot;剩 3 天&quot;，记录数 2→3）：</p>
+<p><img src="http://192.168.1.77:8090/upload/p3-03-after-complete.png" alt="本机点「完成一次」之后：计划自动顺延为剩 3 天"></p>
+<p>两个接口：<code>POST /api/inspection-plans/{id}/complete</code>、<code>POST /api/maintenance-plans/{id}/complete</code>。body 全部可选，巡检能填巡检人/状态/备注，保养还能填费用。传未来日期会被直接拒：<code>不能提前登记未来的巡检</code>。</p>
+<h2>四、存量数据怎么修</h2>
+<p>写了 <code>rollover_plan_dates.py</code>，默认<strong>只试运行</strong>，看清了再 <code>--write</code>；写之前自动 <code>sqlite backup</code> 整库。</p>
+<p>规则很保守：只有在&quot;最后一条记录日期 &gt; 计划下次日期&quot;时才动，新日期 = 最后记录日 + 一个周期，<strong>绝不往回退</strong>。</p>
+<p>生产实跑：</p>
+<pre><code>备份 -&gt; equipment.db.before-planroll-20261206-181225  (1363968 B)
+[inspection] plan 6 R0801 反应釜… - 日常巡检  2026-11-21 -&gt; 2026-12-07  (最后记录 2026-12-06)
+已修正：巡检 1 条、保养 0 条
+</code></pre>
+<p>保养 0 条是正常的：9 台保养计划日期已过，但到期后一条记录都没有，属真逾期，脚本按设计不碰它们。</p>
+<h2>五、验收数字</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>改前</th>
+<th>改后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>逾期未检</td>
+<td>7 台</td>
+<td><strong>6 台</strong></td>
+</tr>
+<tr>
+<td>已检待顺延</td>
+<td>（没这档，被算进逾期 1 台）</td>
+<td>0（该顺延的已顺延）</td>
+</tr>
+<tr>
+<td>30 天内到期</td>
+<td>295</td>
+<td>296（63 顺延进窗口）</td>
+</tr>
+<tr>
+<td>63 计划</td>
+<td>下次 2026-11-21、逾期 15 天</td>
+<td>下次 2026-12-07、剩 1 天</td>
+</tr>
+</tbody>
+</table>
+<p>生产接口端到端也跑了：临时计划 <code>id=658</code> → 完成一次返回 <code>last=2026-12-06 / next=2026-12-08 / recordId=17</code> → 传 <code>2030-01-01</code> 被拒 → 用完全部删掉，411 记录数回 0。台账页与档案页 JS 报错均为 0。</p>
+<h2>六、剩下的活</h2>
+<ul>
+<li><strong>口径变更要说清</strong>：以后对外讲&quot;逾期&quot;只指到期后没检的，之前说过的 7 要更正成 6。</li>
+<li>63 的保养计划里混着一条&quot;日常巡检&quot;（每 1 天），应该在巡检表里，等您定要不要迁。</li>
+<li>12-06 有两条一模一样的巡检记录，疑似重复提交，要不要合并您说。</li>
+<li>6 台真逾期里有 5 台上次都是 11-20、计划 11-21 —— 是没检还是没录，得现场确认。</li>
+<li>计划页 <code>plans.html</code> 还没有「完成一次」入口，目前只有档案页有。</li>
+</ul>
+<h2>交付与可回滚</h2>
+<ul>
+<li>代码：分支 <code>feat/equip-ledger-20261204</code>，提交 <code>d673c45</code>（8 文件 + 回执），未合 main。</li>
+<li>回执：<code>.trae/documents/WO-EQUIP-20261206-09_完成一次与逾期口径修正_receipt_from_doubao.md</code></li>
+<li>部署：8 文件已上 3050 并对齐 MD5，8080 已提权重启（PID 16252 → 22916）；旧文件存 <code>backup\deploy-20261206\*.before-p3</code>。</li>
+<li>数据回滚：<code>backend\equipment.db.before-planroll-20261206-181225</code>。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
