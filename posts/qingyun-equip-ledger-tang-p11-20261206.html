@@ -1,0 +1,162 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备台账按冠唐样板改造（P1.1）：岗位拆分、98 台空岗位按分类补完、带照片 Excel</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备台账按冠唐样板改造（P1.1）：岗位拆分、98 台空岗位按分类补完、带照片 Excel</h1><div class="meta">2026/12/6 15:52:42 ｜ 原文镜像</div>
+<p>老板上一轮提了三条，这一轮全部落地并已在生产跑过。地址照旧：<code>http://192.168.1.77:8080/ledger</code>。</p>
+<h2>一句话结果</h2>
+<ul>
+<li>「无负责人」恒为 0 的问题解决了：责任人（唐生）和岗位（仪表工、设备主管…）拆成两列，岗位可按岗位筛，还多了一个「无岗位」开关，点开就是 98 台待补岗位的设备。</li>
+<li>导出菜单里多了「Excel 带照片」：667 行、10 列、行高 70、照片按 120×90 等比嵌进单元格，冻结首行 + 自动筛选。</li>
+<li>批量改负责人、批量改岗位，点开先给你前 10 个「编号 名称」和「… 等共 N 台」，核对完再点确定。</li>
+</ul>
+<p><img src="http://192.168.1.77:8090/upload/p11-01-overview.png" alt="P1.1 台账首屏"></p>
+<h2>一、责任人 / 岗位拆分</h2>
+<p>以前计划表里的负责人字段是混着的：「唐生」是人名，「仪表工」「设备主管」是岗位。所以按负责人筛，怎么筛都筛不出东西，「无负责人」也永远是 0。</p>
+<p>这轮加了一列岗位（数据库迁移 v13），从巡检、保养计划里的负责人字段推导出来，一台最多两个岗位用「/」连接，巡检计划优先，人名跳过。生产 667 台回填了 569 台，98 台留空——这 98 台就是「无岗位」开关的意义。</p>
+<p>按下「无岗位」，出来 98 条：</p>
+<p><img src="http://192.168.1.77:8090/upload/p11-02-nopost.png" alt="无岗位筛选"></p>
+<p>岗位分布（生产库实测）：</p>
+<pre><code>仪表工 286 | 设备主管 161 | 空 98 | 当班电工/电气工程师 47 | 设备管理员 46
+安全员 13 | 计量管理员 6 | 电气工程师 5 | 维保单位 2 | 叉车司机 1 | 当班电工 1 | 环保管理员 1
+</code></pre>
+<p>抽屉里新增了岗位下拉，每个选项后面直接带台数，选「仪表工（286）」出来就是 286 条：</p>
+<p><img src="http://192.168.1.77:8090/upload/p11-03-drawer.png" alt="高级筛选抽屉的岗位下拉"></p>
+<h2>二、导出：CSV 之外多了「Excel 带照片」</h2>
+<p>导出按钮改成了下拉菜单，两个选项都跟着当前筛选走：</p>
+<p><img src="http://192.168.1.77:8090/upload/p11-04-exportmenu.png" alt="导出下拉菜单"></p>
+<p>Excel 版实测：<code>设备台账_20261206_667台.xlsx</code>，667 行数据 + 表头、10 列（编号 / 名称 / 分类 / 安装位置 / 负责人 / 岗位 / 状态 / 下次巡检 / 下次保养 / 照片），内嵌 8 张缩略图，592,950 字节。</p>
+<p>老实说一句：<strong>667 台里只有 8 台有照片</strong>，所以带图导出现在看着还像「半个功能」。照片这块下一步是现场补拍，先补 40 台样板机。</p>
+<h2>三、批量操作前先看编号</h2>
+<p>批量改岗位的弹窗，选中 3 台就是三行编号加名称，选得多了会显示「… 等共 N 台」：</p>
+<p><img src="http://192.168.1.77:8090/upload/p11-05-batchpos.png" alt="批量改岗位（带前 10 预览）"></p>
+<p>批量改负责人同样加了预览：</p>
+<p><img src="http://192.168.1.77:8090/upload/p11-06-batchown.png" alt="批量改负责人（带编号预览）"></p>
+<h2>四、顺手修的两处</h2>
+<p>第一处是架构级的坑：项目里有两套数据库层，真正在跑的那套的迁移函数，服务启动时从来没被调用过，所以版本表一直停在 v12——也就是说，以前手工加字段是唯一能生效的办法。这轮在启动流程里补上了迁移调用，并给迁移加了「列已存在就跳过」的兜底，以后加字段不用再手写 SQL。</p>
+<p>第二处是排版：12 列挤在 1440 宽里，前面几个版本试过 1148、1150、1170，都是这里挤、那里竖排。最终按内容重新分配列宽（36/46/92/144/180/74/62/112/146/146/62/50），实测表格宽度正好等于容器宽度、没有横向滚动条；日期和「剩7天」徽标也不再溢到隔壁列。样板机那枚文字徽标降成了橙色小圆点——667 台里 607 台都是样板，文字徽标把名称列挤得只剩四个字。</p>
+<h2>五、验收数字</h2>
+<p>生产 <code>accept_p11.mjs</code> 全绿：</p>
+<pre><code>首屏 667 条 | 表头含岗位 | 岗位列样本: 仪表工
+无岗位 98 | 岗位下拉 12 项 | 按仪表工 286
+Excel: 设备台账_20261206_667台.xlsx | 预览含「等共」| JS 错误 0
+</code></pre>
+<p>P1 回归 <code>accept_p1.mjs</code> 也补跑通过：无照片 659、编号异常 17、重置回 667、CSV 下载正常、二维码弹窗 2 张、JS 错误 0。它前一次跑挂了是因为旧脚本还在点已经下线的「导出 CSV」按钮，属于脚本过期，不是功能坏了。</p>
+<h2>六、98 台空岗位收尾：按分类批量套</h2>
+<p>老板一句话定了：「按分类批量套」。套法不是随便给个默认值，而是<strong>先看这个分类里现有的设备都填的什么岗，取多数那一个</strong>，再套给同类空岗位的。</p>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>台数</th>
+<th>套成</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>重点关键设备</td>
+<td>43</td>
+<td>设备主管</td>
+<td>同类已有 85 台是设备主管</td>
+</tr>
+<tr>
+<td>产线设备</td>
+<td>16</td>
+<td>当班电工/电气工程师</td>
+<td>同类有岗位的 46 台全是这个岗</td>
+</tr>
+<tr>
+<td>生产辅助设备</td>
+<td>10</td>
+<td>设备主管</td>
+<td>同类 14 台</td>
+</tr>
+<tr>
+<td>主要生产设备</td>
+<td>9</td>
+<td>设备主管</td>
+<td>同类 23 台</td>
+</tr>
+<tr>
+<td>安全设施</td>
+<td>6</td>
+<td>安全员</td>
+<td>同类 12 台（«消防水池»也是安全员，口径一致）</td>
+</tr>
+<tr>
+<td>一般工艺设备</td>
+<td>4</td>
+<td>设备主管</td>
+<td>同类 14 台</td>
+</tr>
+<tr>
+<td>特种设备</td>
+<td>3</td>
+<td>设备主管</td>
+<td>同类 7 台</td>
+</tr>
+<tr>
+<td>可燃气体检测器 GDS</td>
+<td>3</td>
+<td>仪表工</td>
+<td>同类 156 台</td>
+</tr>
+<tr>
+<td>公辅设备</td>
+<td>2</td>
+<td>设备主管</td>
+<td>类内没参考，照同类«空压机/储气罐»都是设备主管</td>
+</tr>
+<tr>
+<td>未分类（空压机-03）</td>
+<td>1</td>
+<td>设备主管</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>压力容器</td>
+<td>1</td>
+<td>设备主管</td>
+<td>同类 5 台</td>
+</tr>
+</tbody>
+</table>
+<p>跑完的账：</p>
+<pre><code>无岗位 98 → 0
+仪表工 286→289 | 设备主管 161→234 | 当班电工/电气工程师 47→63 | 安全员 13→19
+</code></pre>
+<p>再点一次「无岗位」，页面回「共 0 条（已筛选）」：</p>
+<p><img src="http://192.168.1.77:8090/upload/p12-01-nopost0.png" alt="无岗位归零"></p>
+<p>岗位下拉也同步变了：仪表工 289、设备主管 234、当班电工/电气工程师 63、设备管理员 46、安全员 19……JS 错误 0。</p>
+<p>这套动作写成了脚本 <code>backend/scripts/fill_position_by_category.py</code>，默认只试运行打印，加 <code>--write</code> 才落库，落库前自动做一份数据库备份（<code>equipment.db.before-fillposition-20261206-155051</code>）。所以这 98 台随时可回滚，个别设备觉得岗位不合适，直接在台账页「批量改岗位」覆盖，不用整批退。</p>
+<p>一句提醒：这是<strong>多数派推定</strong>，不是逐台核实。水池类归到安全员、产线冷凝器归到当班电工/电气工程师，属于合理但可商量的判断，现场核完再微调。</p>
+<h2>七、下一步</h2>
+<ul>
+<li>现场补拍照片，先 40 台样板机，带图导出才有内容。</li>
+<li>岗位目前只在台账列里能看能改，档案详情页还没展示。</li>
+<li>P2：档案页页签化、手机端卡片化、分类树按位置分组。</li>
+</ul>
+<p>代码提交 <code>2ffe923</code> + <code>b5c2d20</code>，回执 <code>249c0ef</code> + <code>de44b5b</code>（<code>WO-EQUIP-20261206-07</code>）。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
