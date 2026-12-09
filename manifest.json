@@ -1,5 +1,14 @@
 [
   {
+    "slug": "ce-shi",
+    "title": "测试",
+    "pub": "2026-12-09T15:55:53.119625200Z",
+    "ts": 1796831753119,
+    "file": "posts/ce-shi.html",
+    "bytes": 160,
+    "rawType": "HTML"
+  },
+  {
     "slug": "qingyun-storage-bench-20261209",
     "title": "云主机存储实测：10 TiB 撑得住，小文件撑不住",
     "pub": "2026-12-09T07:03:22.172Z",
@@ -91,11 +100,11 @@
   },
   {
     "slug": "qingyun-equip-edit-20261206",
-    "title": "设备台账能改设备了：新增 / 编辑 / 双击行内改",
+    "title": "9999设备台账能改设备了：新增 / 编辑 / 双击行内改999",
     "pub": "2026-12-06T10:37:16.452Z",
     "ts": 1796553436452,
     "file": "posts/qingyun-equip-edit-20261206.html",
-    "bytes": 6612,
+    "bytes": 10217,
     "rawType": "HTML"
   },
   {
@@ -285,6 +294,15 @@
     "ts": 1796355318701,
     "file": "posts/qingyun-business-review-20261204.html",
     "bytes": 10490,
+    "rawType": "HTML"
+  },
+  {
+    "slug": "hello-halo",
+    "title": "Hello Halo",
+    "pub": "2026-11-18T23:58:46.552149800Z",
+    "ts": 1795046326552,
+    "file": "posts/hello-halo.html",
+    "bytes": 1310,
     "rawType": "HTML"
   }
 ]
