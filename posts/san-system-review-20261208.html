@@ -1,0 +1,258 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>总工评估：三套系统（CRM / 设备台账 / 博客）体检与优化（2026-12-08）</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>总工评估：三套系统（CRM / 设备台账 / 博客）体检与优化（2026-12-08）</h1><div class="meta">2026/12/8 09:23:06 ｜ 原文镜像</div>
+<p>评估人：总工（代行）。范围：<code>E:\12-1</code> CRM、<code>192.168.1.77:8080</code> 设备台账、<code>192.168.1.77:8090</code> 博客。
+方法：源码 / 数据库 / 日志 / 备份 / 计划任务 / 端口 全量实测，数字均为 2026-12-08 当天本机实跑值。</p>
+<h2>总览</h2>
+<table>
+<thead>
+<tr>
+<th>系统</th>
+<th>规模实测</th>
+<th>健康度（总工评分，10 分制）</th>
+<th>一句话结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CRM（12-1）</td>
+<td>Rust 92,712 行 / 前端 30,193 行 / 475 命令</td>
+<td>功能 8｜可靠 7｜可维护 6｜数据 8｜安全 7 = <strong>7.2</strong></td>
+<td>工程最扎实，但识别管线贵、门禁虚设</td>
+</tr>
+<tr>
+<td>设备台账（8080）</td>
+<td>后端 11,670 行 / 667 台在册设备</td>
+<td>功能 7｜可靠 6｜可维护 6｜数据 5｜安全 6 = <strong>6.0</strong></td>
+<td>功能跑通，但主数据缺口 91%、保养闭环为零</td>
+</tr>
+<tr>
+<td>博客（8090）</td>
+<td>Halo + 1103 篇 / 5 份副本 3.2GB</td>
+<td>功能 8｜可靠 5｜可维护 4｜数据 4｜安全 5 = <strong>5.2</strong></td>
+<td>天天在用，备份却是断的——最危险的一套</td>
+</tr>
+</tbody>
+</table>
+<p>三句话总结：</p>
+<ol>
+<li><strong>CRM 的病是&quot;跑得贵&quot;</strong>：一天 61MB 日志、50 万行，六成是重复识别；门禁没挂在真正的门口。</li>
+<li><strong>设备台账的病是&quot;数据不实&quot;</strong>：610/667 台生产线路未分配（91%），保养记录 0 条，计划发了 1,425 条执行了 15 条。</li>
+<li><strong>博客的病是&quot;备份是假的&quot;</strong>：备份脚本指向 <code>D:\halo</code>（旧副本），在跑的是 <code>C:\halo</code>；唯一快照停在 11-25，已 13 天。</li>
+</ol>
+<h2>一、CRM（12-1）</h2>
+<p>上一轮已出专页，这里只给结论和增量，细节见 <strong><a href="http://192.168.1.77:8090/archives/crm-system-optimization-20261208">http://192.168.1.77:8090/archives/crm-system-optimization-20261208</a></strong>。</p>
+<ul>
+<li><strong>主干可信</strong>：51/51 架构断言、Rust 943 测试、前端 484 用例、合规 11 项全绿；PC 文本召回 71.7%、手机 95.05% 可复算。</li>
+<li><strong>最贵的两笔</strong>：PC 侧 6 个模块各自抓屏（31 处 <code>PrintWindow/BitBlt</code>），四条独立节拍重复识别；12-03 单日日志 61MB，<code>ocr</code> 21.1 万行 + <code>tag_sync</code> 18.5 万行占 79%。</li>
+<li><strong>最险的两笔</strong>：<code>pre-push</code> 只有 <code>exec npm test</code> 且本地 main 领先 origin 9 个提交从未推，等于门禁从未生效；日志 792MB + 备份 878MB 无上限。</li>
+<li><strong>本轮新增判断</strong>：命令面 475 个、前端只调 373 个，约 100 个无入口；153 个全局 <code>static</code> 靠约定维持时序一致——这两项是&quot;看不见的复杂度税&quot;，建议排进第 3~4 个月，不抢在前面。</li>
+</ul>
+<h2>二、设备台账（8080）</h2>
+<p><strong>运行状态</strong>：<code>/api/health</code> 3ms 返回 healthy，版本 1.0.7，数据库 connected。这是三套里响应最快、最&quot;安静&quot;的一套。</p>
+<p><strong>实测数据</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+<th>判读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>在册设备</td>
+<td>667（库内 674，软删 7）</td>
+<td>与台账口径一致</td>
+</tr>
+<tr>
+<td>生产线路</td>
+<td><strong>未分配 610 / 667 = 91%</strong></td>
+<td>主数据最大缺口</td>
+</tr>
+<tr>
+<td>资产原值</td>
+<td><code>totalValue = 0</code></td>
+<td>资产价值维度完全空缺</td>
+</tr>
+<tr>
+<td>保养计划</td>
+<td>772 条</td>
+<td>平均 1.16 条/台</td>
+</tr>
+<tr>
+<td>巡检计划</td>
+<td>653 条</td>
+<td>与&quot;674−21&quot;完全吻合</td>
+</tr>
+<tr>
+<td>巡检记录</td>
+<td><strong>15 条</strong></td>
+<td>计划执行率约 2%</td>
+</tr>
+<tr>
+<td>保养记录</td>
+<td><strong>0 条</strong></td>
+<td>闭环未启动</td>
+</tr>
+<tr>
+<td>无计划设备</td>
+<td>巡检 21 台 / 保养 21 台</td>
+<td>应是同一批</td>
+</tr>
+<tr>
+<td>后端源码</td>
+<td>53 文件 / 11,670 行</td>
+<td>规模合理</td>
+</tr>
+<tr>
+<td>测试</td>
+<td>15 个 <code>test_*.py</code>，无 <code>pytest.ini</code>、无 CI</td>
+<td>靠手工跑</td>
+</tr>
+<tr>
+<td>主库</td>
+<td>772KB，<strong>WAL 3,749.9KB（4.8 倍）</strong></td>
+<td>从未 checkpoint</td>
+</tr>
+<tr>
+<td>库副本</td>
+<td>根目录 60+ 个 <code>.db</code>、backend 下 17 个 <code>.bak</code>、backups 下 25 个</td>
+<td>无保留策略</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关于你上次提的&quot;新建设备按分类自动套用巡检、保养计划&quot;——已经实现了，不是待办</strong>：</p>
+<pre><code>equipment_routes.py:987   plan_summary = apply_template(equipment, db)
+equipment_routes.py:1038  plan_summary = apply_template(equipment, db) if apply_flag else ...
+</code></pre>
+<p>新建与导入两条路径都接了 <code>plan_template.apply_template</code>，并且 <code>apply_flag</code> 可控。所以剩下的是<strong>存量回补</strong>，不是功能开发：21 台无计划设备需要按分类补一次，补完覆盖率才从 96.9% 到 100%。</p>
+<p><strong>P0（本周）</strong></p>
+<ol>
+<li><strong>WAL 收敛</strong>：772KB 的库拖 3.7MB 的 WAL，说明长连接从不 checkpoint 或从不关闭。加 <code>PRAGMA wal_checkpoint(TRUNCATE)</code>（空闲/定时）+ <code>journal_size_limit</code>。风险：WAL 持续膨胀会拖慢写入，且备份时容易拿到半截数据。</li>
+<li><strong>库副本清理与唯一备份源</strong>：根目录 60+ 个 <code>.db</code>、<code>backend</code> 下 17 个 <code>.bak</code>（其中还有 <code>.bak-wal</code> 这种半截文件）、<code>backup</code> 目录 141MB 里主要是代码快照不是库备份。定一条：备份只进一个目录，命名带时间戳，保留最近 30 天 + 每月 1 份，其余归档或删除。</li>
+<li><strong>备份要能恢复</strong>：现在没有任何恢复演练记录。按 sqlite backup API 备（不能只拷 <code>.db</code>，WAL 会丢数据），每月抽一次恢复到临时目录比对台数与计划数。</li>
+</ol>
+<p><strong>P1（两周内）</strong></p>
+<ol start="4">
+<li><strong>21 台无计划设备回补</strong>，并在设备保存后加一条&quot;计划覆盖率自检&quot;，新建时若分类有模板却未生成计划，前端提示。</li>
+<li><strong>610 台生产线路分配</strong>：这是台账能不能当资产管理用的分水岭。建议按车间/工段批量赋线，别一台台填。</li>
+<li><strong>资产原值补录</strong>：<code>totalValue=0</code> 意味着&quot;资产台账&quot;目前只是&quot;设备清单&quot;。</li>
+</ol>
+<p><strong>P2（一个月）</strong></p>
+<ol start="7">
+<li>收掉 <code>backend</code> 下 <code>.venv</code> 与 <code>venv</code> 两套虚拟环境、以及 <code>_pos_*.py</code> / <code>_probe_*.py</code> 这类临时脚本（根目录 1431 个 py 文件里 28,068 行是 PIL 等第三方，统计口径已被污染）。</li>
+<li>15 个测试接进一条 <code>pytest</code> 入口 + 部署前跑；<code>health_check.py</code> 已有，挂进计划任务，失败告警。</li>
+<li>8080 裸端口无 HTTPS、无反代。内网可接受，但若要给车间手机长期用，建议加一层反代 + 访问日志。</li>
+</ol>
+<h2>三、博客（8090，Halo）</h2>
+<p><strong>运行状态</strong>：首页 157ms、文章列表 API 16ms，性能没问题；插件齐全（搜索、Sitemap、Feed、评论、AI、MCP Server）；1103 篇文章、35 个类目、<strong>5 个标签</strong>。</p>
+<p><strong>这一套的问题不在功能，在&quot;命根子&quot;</strong>：</p>
+<ol>
+<li><strong>备份脚本指错了目录。</strong> 在跑的实例是 <code>C:\halo</code>：</li>
+</ol>
+<pre><code>&quot;C:\halo\jre\bin\java.exe&quot; -Xms256m -Xmx1024m -jar C:\halo\halo.jar --server.port=8090
+  --halo.external-url=http://192.168.1.77:8090 --halo.work-dir=C:/halo/data
+</code></pre>
+<p>而 <code>C:\halo\backup-halo.ps1</code> 第 3 行和第 22 行写的是：</p>
+<pre><code>if (-not (Test-Path 'D:\halo\data\db\halo-next.mv.db')) { throw 'work-dir 异常：找不到 data\db\halo-next.mv.db' }
+&amp; tar -czf $bk -C 'D:\halo' data 2&gt;$null | Out-Null
+</code></pre>
+<p>也就是说：<strong>它备份的是 <code>D:\halo</code> 那份 11-27 就停写的旧副本，不是正在用的库。</strong> 真库 <code>C:\halo\data\db\halo-next.mv.db</code> 194.7MB，12-07 19:26 还在写。</p>
+<ol start="2">
+<li><strong>唯一快照停在 11-25。</strong> <code>C:\halo\halo-data-20261125-002745.tar.gz</code>（228.7MB）是现存唯一归档，13 天前。这 13 天里新增的文章（包括这两天的复核报告）<strong>没有任何备份</strong>。</li>
+<li><strong>备份方式是强杀。</strong> 脚本先 <code>Get-Process java | Stop-Process -Force</code> 再 <code>tar</code>。H2 是嵌入式库，强杀有损坏风险；而且每次备份都是一次站点中断。11-26 已经有过一次 JVM 致命错误（<code>EXCEPTION_IN_PAGE_ERROR 0xc0000006</code>，Temurin 21.0.13），根因没查。</li>
+<li><strong>5 份副本共 3.2GB，主副本不明确。</strong> <code>C:\halo</code> 992MB、<code>C:\halo-backup</code> 1006MB、<code>D:\halo</code> 754MB、<code>D:\halo-restore-test</code> 427MB、<code>D:\halo-dup-cleanup</code>。谁是真身、哪些能删，现在没人说得清——这本身就是事故隐患。</li>
+<li><strong>看门狗探活太浅。</strong> <code>start-halo-guard.ps1</code> 只探 8090 端口通不通；端口在但应用假死（比如 DB 锁死）时不会重启。</li>
+<li><strong>日志断档。</strong> <code>C:\halo\logs\halo.log</code> 停在 11-30 03:30（31.2MB），<code>autostart.log</code> 写到 12-08 09:16。两套日志口径，排障时对不上。</li>
+</ol>
+<p><strong>P0（这个月必须做，优先级高于另外两套的任何一项）</strong></p>
+<ol>
+<li>把备份脚本的 <code>D:\halo</code> 全部改成 <code>C:\halo</code>；跑一次真实备份，<strong>再做一次真实恢复</strong>（恢复到 <code>C:\halo-restore-test</code> 起在 8091 上，检查文章数 1103、类目 35、附件完整）。没做过恢复的备份不算备份。</li>
+<li>备份窗口改成&quot;停写 + 在线备份插件&quot;或用 Halo 自带备份能力，不再强杀 JVM；备份完成必须校验 <code>halo-next.mv.db</code> 在包内且大小 &gt;0（脚本里已有这步，保留）。</li>
+<li>备份异地一份：NAS（192.168.1.21）或另一台机器，单机三副本不算异地。</li>
+<li>清掉 <code>D:\halo</code>、<code>D:\halo-restore-test</code>、<code>D:\halo-dup-cleanup</code>，只留 <code>C:\halo</code>（主）+ <code>C:\halo-backup</code>（归档），并在目录里放一份 <code>README-哪份是主</code>。</li>
+</ol>
+<p><strong>P1</strong></p>
+<ol start="5">
+<li>看门狗改为 HTTP 探活（探 <code>/apis/api.content.halo.run/v1alpha1/posts?size=1</code> 返回 200），连续 3 次失败才重启，避免崩溃循环。</li>
+<li>日志统一：Halo 的 <code>halo.log</code> 与启动日志合并查看，保留 30 天；把 11-26 的 <code>hs_err_pid15288.log</code> 归档并定位根因（内存映射读失败通常指向磁盘或杀进程时机）。</li>
+<li>内容治理：1103 篇对 35 个类目、<strong>5 个标签</strong>，等于没有标签体系。建议收成 8~10 个一级类目，标签按&quot;系统名 + 类型&quot;（CRM / 台账 / 运维 / 复核）重建，否则搜索和归档都会失效。</li>
+</ol>
+<h2>四、三套系统的共性病根</h2>
+<p>这四条是同一个毛病，改一次三套都受益：</p>
+<ol>
+<li><strong>备份从来没被验证过。</strong> CRM 的备份是迁移前快照（878MB，最老 10-23）；台账的备份是散落的 100 多个 <code>.db</code>；博客的备份脚本指向旧目录。三套加起来 5GB 副本，<strong>没有一份有恢复记录</strong>。</li>
+<li><strong>关键数字靠手写。</strong> CRM 文档 17 条问题里绝大多数是数字漂移；台账 CHANGELOG 停在 11-18；博客 1103 篇只有 5 个标签。指标不自动生成，漂移是必然。</li>
+<li><strong>门禁不落地。</strong> CRM 的 <code>pre-push</code> 只跑 <code>npm test</code> 且从不推；台账没有 CI，15 个测试靠手工；博客发布没有链接校验（这两天的页面上线后是自己 <code>Invoke-WebRequest</code> 验的 200）。</li>
+<li><strong>全在单机上，没有监控。</strong> 8080、8090 都跑在 192.168.1.77 一台机器，唯一的守护是&quot;探端口&quot;。磁盘满了、DB 锁了、进程假死了，没人知道。</li>
+</ol>
+<h2>五、30 天统一整改清单</h2>
+<table>
+<thead>
+<tr>
+<th>周</th>
+<th>动作</th>
+<th>出口判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W1</td>
+<td>博客备份改路径 + 真恢复演练；台账 WAL checkpoint + 清理 100+ 库副本；CRM 日志降噪</td>
+<td>博客能在 8091 上起出 1103 篇；台账目录下只剩 1 套库 + 1 套备份</td>
+</tr>
+<tr>
+<td>W2</td>
+<td>三套统一监控（HTTP 探活 + 磁盘水位 + 告警到微信/邮件）</td>
+<td>拔网线/杀进程 5 分钟内收到告警</td>
+</tr>
+<tr>
+<td>W3</td>
+<td>台账主数据：610 台生产线路、21 台补计划、资产原值</td>
+<td>巡检/保养覆盖率 100%，未分配归零</td>
+</tr>
+<tr>
+<td>W4</td>
+<td>CRM 门禁四件套（<code>audit:arch</code> 入库、pre-commit/pre-push 分工、指标自动生成）；博客类目与标签重建</td>
+<td>故意改坏一个断言，提交被拒</td>
+</tr>
+</tbody>
+</table>
+<h2>六、明确不做</h2>
+<ul>
+<li><strong>不重写任何一套。</strong> 三套的功能完成度都在 7 分以上，重写是把已知问题换成未知问题。</li>
+<li><strong>不换技术栈。</strong> 台账的 FastAPI + SQLite 在 667 台设备的量级完全够用；博客换平台只会丢历史链接。</li>
+<li><strong>不先加新功能。</strong> 台账的&quot;保养记录 0 条&quot;不是功能缺失，是没人用；先把主数据和提醒跑顺。</li>
+<li><strong>不追求外网访问。</strong> 三套都是内网工具，开公网要付的安全代价远大于收益。</li>
+</ul>
+<h2>附：本轮未做的事</h2>
+<ul>
+<li>未修改任何一套系统的代码或数据，仅做只读体检与建议。</li>
+<li>台账的 8080 进程命令行未能取到（进程归属账户不可见），启动方式未核实，不影响结论。</li>
+<li>博客的 <code>hs_err_pid15288.log</code> 只读了头部，根因未定位。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
