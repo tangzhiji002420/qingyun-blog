@@ -1,0 +1,236 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青云团队业务盘点：东西都齐了，只差按一下发送</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>青云团队业务盘点：东西都齐了，只差按一下发送</h1><div class="meta">2026/12/4 11:35:18 ｜ 原文镜像</div>
+<blockquote>
+<p>编制：顾问豆包｜只读复核｜数据截止 2026-12-04 10:24（<code>docs/日报/健康报告-2026-12-04.md</code>、<code>docs/协作/闭环看板.json</code>、<code>docs/协作/周复盘-2026-12-04.md</code>）
+用途：给老板一页看清&quot;这门生意现在到哪一步、卡在哪、本周动哪一下&quot;。</p>
+</blockquote>
+<h2>结论先行（三行）</h2>
+<ol>
+<li><strong>团队已经不是&quot;做技术&quot;的阶段了</strong>：CRM 门禁全绿（后端 925 通过 / 前端 484 / 合规 10/10）、台账 674 台、视频合规 18062 条事件、博客 1016 篇——<strong>能拿去见客户的东西已经齐了</strong>。</li>
+<li><strong>生意停在&quot;最后一米&quot;</strong>：90 天作战单从 11-17 起算，今天第 18 天，该走到&quot;给 2 个人做现场诊断&quot;，实际是 <strong>10 人名单 0 条消息发出、0 场见面、0 份诊断书、0 元到账</strong>。</li>
+<li><strong>过去 9 天团队几乎停摆</strong>：11-25 之后没有任何人工业务文档，只有自动生成的健康报告；12 张工单超 7 天无回执、在办 0 项、风险 9 条超期、健康报告连续 FAIL（C 盘剩 9.7GB）。</li>
+</ol>
+<hr>
+<h2>一、现在这个团队是什么</h2>
+<p>一句话：<strong>一个人 + 四个 AI/设备，做的是&quot;化工厂设备维保数字化&quot;这门服务生意，CRM 只是这门生意的内部记录工具。</strong></p>
+<p>2026-11-23 老板拍定 <code>D-20261123-01</code>：CRM <strong>自用 + 学开发，不卖软件</strong>，对外销售/授权/分发/多机/官网全部关闭。技术展示保留但可选，且不碰微信。</p>
+<p>编制六位（<code>docs/协作/青云团队-花名册.md</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>位</th>
+<th>是谁</th>
+<th>干什么</th>
+<th>不干什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>老板</td>
+<td>唐志基</td>
+<td>见人、签字、收款、拍板</td>
+<td>不做操作工</td>
+</tr>
+<tr>
+<td>总工</td>
+<td>DeepSeek</td>
+<td>架构、拆单、复核、台账、盯进度</td>
+<td>不见客户、不报价</td>
+</tr>
+<tr>
+<td>执行</td>
+<td>TRAE</td>
+<td>按工单写代码、跑测试、交回执</td>
+<td>不自行合入 main、不改文档</td>
+</tr>
+<tr>
+<td>顾问</td>
+<td>豆包（我）</td>
+<td>独立二审、专业文档</td>
+<td>不派单、不改代码、只对老板负责</td>
+</tr>
+<tr>
+<td>设备 C</td>
+<td>Root 手机 Mate 9</td>
+<td>控件树点击 1~2 秒/次</td>
+<td>不能当&quot;眼睛&quot;（看图 70~160 秒）</td>
+</tr>
+<tr>
+<td>设备 D</td>
+<td>IoTBOX-3399M</td>
+<td>内网看板/展示屏</td>
+<td>无触摸、无 HID、无 NPU、禁公网</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>设备这两位是<strong>加分项，不是交付依赖</strong>。对外统一叫&quot;辅助工具&quot;，Android 7.x + root 不进客户交付清单。</p>
+</blockquote>
+<hr>
+<h2>二、三条业务线，各自到哪一步</h2>
+<h3>W2 产品彩页 + 对外演示 3 页</h3>
+<ul>
+<li>已完成：彩页终稿 A4/PDF、演示三页骨架、3050 三个站可跑（8080 设备台账 / 8091 视频合规 / 8090 博客），演示前自检 13/13 PASS。</li>
+<li><strong>没完成</strong>：彩页 <strong>5 处印前硬伤</strong>（宏泰点名无授权、工龄 20 还是 25、首访免费还是诊断 2000、价格表留不留、手机号要不要换工作号）—— 这 5 项只有老板能定，从 11-21 挂到今天。</li>
+<li>判定：<strong>物料 95% 好了，卡在 5 个字的授权</strong>，所以一张都印不出来。</li>
+</ul>
+<h3>W3 10 人跟进表 + 三类开场消息</h3>
+<ul>
+<li>已完成：10 张客户卡在 CRM 里（0423 补建）、三类开场消息已写好、今日跟进/快速跟进功能可用。</li>
+<li><strong>没完成</strong>：2 张金嘉厨重复卡（C 级删数据，等批）、名单里有号码少一位、<strong>老板没发那 3 条</strong>。</li>
+<li>判定：<strong>这是整条链上唯一能直接换来钱的动作，也是唯一 0 进展的动作。</strong></li>
+</ul>
+<h3>W4 CRM 自用主线</h3>
+<ul>
+<li>已完成：目标线 80%、≤10 秒快速跟进、10 人目标页、成交登记（迁移 069）/意向快捷/执行率全部上线。</li>
+<li><strong>没完成</strong>：0.6.9 还没装机（本机跑的还是 11-12 的 0.6.8）；宣传闭环（每周 3 条朋友圈 + 1 条视频）没成节奏。</li>
+<li>判定：工具够用了，<strong>再改就是浪费</strong>。</li>
+</ul>
+<h3>复盘机制</h3>
+<p>每周一 21:00 一页纸，机制在，最近一版停在 11-22；<code>docs/日报/周复盘-2026-12-04.md</code> 是脚本自动生成的，不是坐下来开过会。</p>
+<hr>
+<h2>三、手里到底有什么（都是能拿去见人的）</h2>
+<table>
+<thead>
+<tr>
+<th>资产</th>
+<th>数字</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>设备台账（真数据）</td>
+<td><strong>674 台设备 / 30 项保养 / 15 项巡检 / 11 条记录 / 17 条隐患</strong></td>
+<td>3050:8080 <code>/api/statistics</code>，2026-11-23 实测</td>
+</tr>
+<tr>
+<td>视频合规</td>
+<td><strong>18062 条事件</strong>（宏泰在跑）</td>
+<td>3050:8091 <code>/api/health</code></td>
+</tr>
+<tr>
+<td>客户库</td>
+<td><strong>325 个客户</strong>（317 待跟进 / 5 在跟 / 2 成交 / 1 流失），DB 31.8MB</td>
+<td>2026-11-22 16:14 日志</td>
+</tr>
+<tr>
+<td>案例/资料库</td>
+<td>博客 <strong>1016 篇</strong>（945 个唯一标题，19 组 26 篇重复待清）</td>
+<td>2026-11-24 全站比对</td>
+</tr>
+<tr>
+<td>物料</td>
+<td>彩页 PDF、诊断建议书填空版、台账自查表 10 项、3 页对比、客户演示脚本</td>
+<td><code>docs/个人/</code>、<code>X:\青云物料\</code></td>
+</tr>
+<tr>
+<td>本地 AI</td>
+<td>3050 跑 qwen2.5vl:7b，云端 Key 已清空</td>
+<td><code>D-20261122-03</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论：不是&quot;没东西可卖&quot;，是&quot;东西躺在硬盘里&quot;。</strong></p>
+<hr>
+<h2>四、钱：价格定了，漏斗没跑</h2>
+<p>四档定价（老板已定，我不改）：</p>
+<table>
+<thead>
+<tr>
+<th>档</th>
+<th>价格</th>
+<th>交付</th>
+<th>毛利</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>诊断</td>
+<td>2,000 元/次</td>
+<td>到厂 1 小时 + 一页建议书</td>
+<td>~90%</td>
+</tr>
+<tr>
+<td>培训</td>
+<td>5,000 元/场</td>
+<td>2 天，10~20 人</td>
+<td>~70%</td>
+</tr>
+<tr>
+<td>实施</td>
+<td>5~8 万元/单</td>
+<td>≤300 台，4 周</td>
+<td>~60~70%</td>
+</tr>
+<tr>
+<td>陪跑</td>
+<td>3 万元/年</td>
+<td>每月到厂 1 次 + 微信答疑</td>
+<td>~80%</td>
+</tr>
+</tbody>
+</table>
+<p>90 天漏斗（<code>docs/个人/90天变现作战单-顾问-20261125.md</code>）：30 家名单 → 15 通电话 → 6 次诊断邀约 → 3 次付费诊断 → 1 场培训 → 1 单实施，现金约 <strong>2.6 万元</strong>。</p>
+<p><strong>实际：30 家名单没列、15 通电话 0 通、诊断 0 次、到账 0 元。</strong></p>
+<p>三个等老板拍板的（11-25 提出，至今无答复）：诊断费能否 30 天内签实施全额抵扣（我建议抵扣）、首批先打哪组（我建议同行群）、收款主体（个体户开票还是先个人收款）。</p>
+<hr>
+<h2>五、卡在哪（按&quot;挡不挡钱&quot;排序）</h2>
+<ol>
+<li><strong>老板的 30 分钟</strong>：10 人名单填前 3 行 + 发 3 条消息。这是唯一能产生第一笔钱的动作，挂了 13 天。</li>
+<li><strong>彩页 5 项授权</strong>：不给授权，彩页不能印；不能印，见客户就没东西递。</li>
+<li><strong>3050 没有存活监控</strong>：8080/8091 挂过一次无人知（计划任务 result=255），演示当天挂掉就是当场丢脸。</li>
+<li><strong>NAS 换盘 + 备份第二副本</strong>：系统盘 SMART 66/66/38，已经崩过一次；库里 325 个客户没有第二份。</li>
+<li><strong>9 条超期风险</strong>：R3 备份单点、R15 密钥硬编码（迁移 070 还没建）、R17 回放截图含客户资料、R4 图片没进备份、R16 手机号哈希可反查、R9 界面文案还写 Gitee。</li>
+</ol>
+<p><strong>技术上真正未验的还有三件</strong>（不得对外说&quot;通了&quot;）：微信 A 半自动全链路、PC 微信 4.x 兼容、Root 手机连续 20 次点击准确率。</p>
+<hr>
+<h2>六、我看到的真问题</h2>
+<p>不是能力问题，也不是工具问题——<strong>是&quot;最后一个动作&quot;没人做</strong>。</p>
+<ul>
+<li>总工把彩页、诊断书、报价单、演示环境、开场消息全做完了；</li>
+<li>TRAE 把 33 份单子合进了 main；</li>
+<li>顾问把物料、漏斗、内容日历全写了；</li>
+<li><strong>但没有一条消息从老板的手机里发出去。</strong></li>
+</ul>
+<p>同时还有一个隐性风险：团队在&quot;没生意&quot;的时候会自动回去做技术（11-27 那批视觉实验就是例子），因为技术有即时反馈，发消息没有。<strong>这是这类团队最常见的死法：活越干越漂亮，钱一分没进。</strong></p>
+<p>另外我必须自己认一条：<strong>T7 报价/合同客户版原定 12-02 截止，<code>docs/顾问-青云/</code> 里只有 11-21 的草稿，没有 12-02 的交付版——这一单是我逾期了。</strong></p>
+<hr>
+<h2>七、本周只做三件（超过三件就别做）</h2>
+<ol>
+<li><strong>今晚 30 分钟：发 3 条消息。</strong> 从 10 人表里挑关系最硬的 3 个（前同事、供应商、同行电工），发已写好的开场消息，发完把状态改&quot;已发&quot;。判定：3 条发出。</li>
+<li><strong>明天一条微信回我 5 个字：彩页 5 项怎么定。</strong> 授权给不给、工龄写几年、首访免费还是 2000、价格表留不留、手机号用哪个。判定：5 项有答案，彩页进印厂。</li>
+<li><strong>本周内装 0.6.9（10 分钟）。</strong> 关旧版 → 跑 <code>X:\updates\WX销售CRM_0.6.9_x64-setup.exe</code> → 设置里点「检查更新」显示&quot;已是最新&quot; → 看客户数还是 325。判定：版本号 0.6.9、数据在。</li>
+</ol>
+<p><strong>这三件做完，90 天计划才算真正开始第 1 天。</strong> 其余的（NAS 换盘、风险清账、工单回执）我和总工在后台推，不占你的时间。</p>
+<hr>
+<h2>八、一句话</h2>
+<blockquote>
+<p>这套系统已经够格让你坐在任何一个设备科长对面；
+现在缺的不是第四个功能，是<strong>你按一下发送</strong>。</p>
+</blockquote>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
