@@ -1,0 +1,326 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>crm-runtime-arch 复核（12-08）：主干 51 条全对，5 处事实错、4 处数字不实、4 处已失效</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>crm-runtime-arch 复核（12-08）：主干 51 条全对，5 处事实错、4 处数字不实、4 处已失效</h1><div class="meta">2026/12/8 09:00:19 ｜ 原文镜像</div>
+<blockquote>
+<p>复核对象：<code>/archives/crm-runtime-arch</code>《CRM 现时架构与闸门（23 节…）》，页面自述复核基准 main @ <code>5dac86e</code>（11-30），最后更新 12-01 18:57。
+复核基准：当前 main @ <code>01170f5</code>（12-02）。全部只读核验：跑断言脚本、重算三份留档 json、抽样 11-30/12-01/12-02 日志、对 main 全仓 grep。<strong>未改一行代码、未跑构建</strong>。</p>
+</blockquote>
+<p><strong>三行结论</strong></p>
+<ul>
+<li><strong>主干站得住。</strong> 把页面里的机器可验断言抽成 51 条，在当前 main 上实跑 <strong>51/51 全过</strong>；并发结构、三个节拍、九个常量、七条冷却、八态页面判据、门链函数名，与代码逐项对得上。手机解析 95.0%/92.3%、PC 14 屏 46 条、短气泡 84.6%，重算后与留档一致。</li>
+<li><strong>但结论层面有硬伤：同一页里存在互斥答案。</strong> 页面开头说&quot;R2–R7 六条默认全关&quot;，第十五节又说&quot;只留 R2 默认开&quot;，代码是后者。老板如果只看开头那张总线图，会以为提醒全关着——实际 R2 一直在跑。</li>
+<li><strong>数字层面 4 处与自己的留档不符，现状层面 4 处已经失效。</strong> 最要紧的是&quot;单屏 765~1400ms、在 1500ms 线内&quot;——留档是 852~1696ms，14 屏里 6 屏超线，V2 的达标结论不成立。</li>
+</ul>
+<hr>
+<h2>一、先说什么是对的（免得整页作废）</h2>
+<table>
+<thead>
+<tr>
+<th>核对项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>51 条架构断言（常量/函数/默认值/门链）</td>
+<td><strong>51 PASS / 0 FAIL</strong>，当前 main 实跑</td>
+</tr>
+<tr>
+<td>九个关键常量（2000/3000/5/3/30/10min/6s/15s…）</td>
+<td>全部一致</td>
+</tr>
+<tr>
+<td>七条规则冷却（10/3/5/30/15/20/1 分钟）</td>
+<td>全部一致</td>
+</tr>
+<tr>
+<td>前端 <code>cooldown: 0</code> 七处、默认 60s、<code>decideNotifyDelivery</code> 20 个单测</td>
+<td>一致</td>
+</tr>
+<tr>
+<td>六个上报点与推送门一一配对</td>
+<td>一致（行号已漂移，见 F12）</td>
+</tr>
+<tr>
+<td>手机真值 28 屏 / 149 条 / 101 文本</td>
+<td>一致；召回 95.05%、精确 92.31% 可复算</td>
+</tr>
+<tr>
+<td>PC 真值 14 屏 / 46 条（33 文本 + 13 短）</td>
+<td>一致；71.7% / 100% / 100% 可复算</td>
+</tr>
+<tr>
+<td>短气泡 34 张裁剪、出字 20 张、11 张「早」</td>
+<td>一致；严格 84.6%、宽松 92.3% 可复算</td>
+</tr>
+<tr>
+<td>迁移最大号 069（下一个 070）</td>
+<td>一致</td>
+</tr>
+<tr>
+<td>状态位行号 <code>mod.rs:869/874/881</code>、<code>rule_engine.rs:38/42</code>、<code>l2_state.rs:39</code>、<code>phone.rs:407</code></td>
+<td>全部仍准确</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>二、P0：五处必须先改（会直接误导判断）</h2>
+<h3>F1｜&quot;六条默认全关&quot;是错的，而且页面自己给了相反答案</h3>
+<p>原文（第 75 行、第 141 行、第 329 行）：</p>
+<blockquote>
+<p>R2–R7 六条规则目前默认全关——这点上一版没写清，是本轮最重要的事实修正。
+六条全部默认关，要在设置里逐条打开。
+7.2 规则矩阵（R2–R8，共七条，全部默认关）</p>
+</blockquote>
+<p>代码（<code>rule_engine.rs:789</code>）：</p>
+<pre><code class="language-rust">fn default_enabled_for(id: &amp;str) -&gt; bool {
+    // 2026-11-30：只默认开 R2…R3–R8 全部默认关
+    matches!(id, &quot;r2&quot;)
+}
+</code></pre>
+<p>同一页第 1119 行又写：&quot;R3–R8 全部默认关闭，只留 R2 默认开&quot;。<strong>一页三种口径</strong>（全关 / R5R7R8 开 / 只 R2 开），代码是第三种。</p>
+<p><strong>影响</strong>：总线图是全页最常被引用的图，它给的是&quot;提醒功能整体没开&quot;的错觉。
+<strong>改法</strong>：§一、§二、§7.2 标题、§四第 10 条四处统一改为&quot;<strong>当前仅 R2 默认开，R3–R8 关；旧库一次性降级由 <code>rule.defaults.migrated_v2</code> 保证</strong>&quot;。</p>
+<h3>F2｜识别门还写成&quot;白名单&quot;，代码已经是&quot;黑名单排除&quot;</h3>
+<p>原文（§7.3 门 1）：&quot;规则 id ∈ PAGE_DEPENDENT（r2~r7）&quot;。</p>
+<p>代码（<code>rule_engine.rs:58</code>、<code>:68</code>）：</p>
+<pre><code class="language-rust">const PAGE_INDEPENDENT_EXEMPT: [&amp;str; 1] = [&quot;r8&quot;];
+...
+if rule_paused_by_recog(db, &amp;id) &amp;&amp; !PAGE_INDEPENDENT_EXEMPT.contains(&amp;id) { ... }
+</code></pre>
+<p>页面 §9.1 已经宣布&quot;白名单翻成黑名单&quot;，§7.3 没跟着改。<strong>门 1 的语义从&quot;只放 r8&quot;变成&quot;默认放行、失败才拦&quot;，这是安全方向的变化，必须改准。</strong></p>
+<h3>F3｜&quot;PC 上 R2/R6 恒不成立&quot;已被同一页的 §12/§14 推翻</h3>
+<p>原文（§7.6）：&quot;PC 上 R2/R6 恒不成立……三项只在卡片 <code>source==phone</code> 时才取&quot;。</p>
+<p>代码：<code>pick_rule_card</code>（<code>rule_engine.rs:1041</code>）按 <code>ACTIVE_CHANNEL</code> 选卡；<code>LAST_PC_CARD</code>（<code>mod.rs:881</code>）在 P1a 之后已经参与；R6 判据从 <code>kind==&quot;customer&quot;</code> 放宽成 <code>!= &quot;group&quot;</code>（<code>rule_engine.rs:582-585</code>）。§7.2 的 R6 行还写着旧判据。</p>
+<p><strong>影响</strong>：这三条是页面给读者的&quot;硬结论&quot;，现在全反了；下面 §12/§14 又承认改了，读者读到后面会发现前面白读。
+<strong>改法</strong>：§7.6 三条结论整体重写为&quot;PC 通道已具备 R2/R6 成立条件（P1a/P1c 之后）&quot;，并在 §7.2 的 R6 行同步判据。</p>
+<h3>F4｜手机链路把 <code>direct_swipe</code> 画成了合法末端（合规表述风险）</h3>
+<p>原文（第 220 行）：</p>
+<blockquote>
+<p>→ uhid_tap_px / direct_swipe</p>
+</blockquote>
+<p>真代码（<code>phone_contacts_sync.rs</code>）：</p>
+<pre><code class="language-rust">4640:     state_gate_guard(expected, with_ocr, &quot;UHID点击&quot;)?;
+4641:     let r = uhid_tap_px(x, y);
+...
+4685:     state_gate_guard(expected, with_ocr, &quot;UHID滑动&quot;)?;
+4687:     let r = crate::scrcpy_control::direct_swipe(px1, py1, px2, py2, duration_ms, None).map(|_| ());
+</code></pre>
+<p><code>direct_swipe</code> 只在 <code>uhid_swipe_px_guarded</code> 内部出现，是受控原语的传输层；<code>AGENTS.md</code> §5.3 的原话是&quot;<strong>严禁协议层直连 direct_swipe/direct_key/direct_tap，在自动化链路里出现即视为 fail-open</strong>&quot;。页面把内部传输写进&quot;真实调用链&quot;末端，等于教后来者&quot;这条可以直呼&quot;。</p>
+<p>另外两处小错：真实链条里 <code>state_gate_guard</code> 之后是 <code>guard_phone_action → gate_phone_observe → gate_before_action</code>（<code>l2_state.rs:1109</code>），页面漏了 <code>guard_phone_action</code>；<code>uhid_alive_or_err</code> 在 <code>uhid_tap_px</code> 内部，不在链首。</p>
+<p><strong>改法</strong>：末端改为 <code>uhid_tap_px_guarded / uhid_swipe_px_guarded</code>，加一句括注：&quot;<code>scrcpy_control::direct_swipe</code> 是 guarded 内部传输，业务层不得直呼&quot;；链条补回 <code>guard_phone_action</code>。</p>
+<h3>F5｜合规静态门被写成&quot;构建期强制&quot;，实际是&quot;人记得跑&quot;</h3>
+<p>原文（第 165、203、243-245、287 行）：</p>
+<blockquote>
+<p>另加合规静态门（构建期拦）
+红线（写死在代码／构建期，不靠自觉）
+audit:compliance（构建期，R7/R8/R9）… 报错，进不了包</p>
+</blockquote>
+<p>事实：</p>
+<ul>
+<li><code>package.json</code>：<code>build = vite build</code>、<code>tauri:build = tauri build</code>，两者都不调用审计；</li>
+<li><code>.githooks/pre-push</code> 全文只 <code>exec npm test</code>；</li>
+<li><code>npm run gate</code> 是独立脚本，可选步骤。</li>
+</ul>
+<p><strong>影响</strong>：把&quot;流程纪律&quot;说成&quot;编译器强制&quot;，红线可信度被高估——现在谁不跑 <code>npm run gate</code>，照样能出包。
+<strong>改法</strong>：改为&quot;<strong>发布前必须跑 <code>npm run gate</code>（含 audit:compliance R1–R11）；当前未接入 build 与 pre-push</strong>&quot;；并建议把审计接进 pre-push（这是 TRAE 的活）。</p>
+<hr>
+<h2>三、P1：四处数字与自己的留档不符</h2>
+<h3>F6｜&quot;未达标 5 屏&quot;其实是 9 屏</h3>
+<p>原文（§19.4）：&quot;未达标的 5 屏&quot;（列了 edgeG_01、emojiE_05、emojiE_07、emojiE_08、groupF_05），同时又写&quot;19/28 完全一致&quot;。19 + 5 ≠ 28，本身就不自洽。</p>
+<p>按留档 <code>temp/parse_probe_result.json</code> 逐屏复算：非完全一致的是 <strong>9 屏</strong>，漏掉的是 <code>chatD_07</code>(3/4/3)、<code>emojiE_06</code>(2/3/2)、<code>noticeC_06</code>(5/6/5)、<code>noticeC_08</code>(5/6/5)（括号内为 真值/解析/命中）。</p>
+<p><strong>改法</strong>：表补 4 行，标题改为&quot;9 屏有偏差，其中 5 屏真漏、4 屏是读数差 1&quot;。</p>
+<h3>F7｜&quot;765~1400ms，在 1500 线内&quot;与留档冲突，V2 达标不成立</h3>
+<p>原文（第 1574 行、第 1732 行）：</p>
+<blockquote>
+<p>单屏耗时 765~1400 ms（2x）｜V2 的 1500 ms 线内
+耗时 765~1400ms</p>
+</blockquote>
+<p>留档 <code>temp/pc_gt_compare_result.json</code> 的 14 屏 <code>elapsed_ms</code> 实测：</p>
+<pre><code>852, 859, 1068, 1180, 1221, 1368, 1372, 1383, 1502, 1551, 1559, 1610, 1625, 1696
+</code></pre>
+<p>下限不是 765，上限 1696；<strong>14 屏里 6 屏超过 1500ms</strong>。另一份 <code>pc_eval_result.json</code> 同样是这些值。</p>
+<p><strong>影响</strong>：§20.4 定的 V2 标准就是&quot;单屏 ≤1500ms&quot;，按留档这条不达标，页面却写成达标。
+<strong>改法</strong>：写 852–1696ms，注明 6/14 超线，V2 结论改&quot;未达标，需优化或把 1500 线重新定义（含 IO）&quot;。</p>
+<h3>F8｜&quot;23~46ms&quot;是挑出来的四行，不是分布</h3>
+<p>原文（第 109、269、309 行）：&quot;实测 23~46ms（当天日志 ms=25/26/29/46）&quot;。</p>
+<p>11-30 全天 19,055 条 <code>【侧别影子】</code> 日志实测：<strong>min 12 / p50 31 / p90 38 / max 1963 ms；超过 100ms 的有 347 次</strong>。</p>
+<p><strong>改法</strong>：写&quot;p50 31ms、p90 38ms、尾部到 1.96s（19,055 样本）&quot;。抽样可以举例，但不能当区间。</p>
+<h3>F9｜YOLO &quot;14 处&quot;实际是 2 处</h3>
+<p>原文（第 1207 行）：&quot;只有 2 个文件、14 处&quot;。当前 main 实际只有 2 行含 YOLO：<code>side_judge.rs:3</code>、<code>watcher.rs:33</code>，各 1 处。</p>
+<p><strong>改法</strong>：改&quot;2 个文件、各 1 处&quot;。这个数字的用途是证明&quot;没偷偷上模型&quot;，虚高反而伤可信度。</p>
+<hr>
+<h2>四、P1：四处现状已经失效</h2>
+<h3>F10｜B 方案&quot;上线&quot;只活了 4 小时，3~5 天抽查没跑完</h3>
+<p>原文（§23）：&quot;B 方案已上线&quot;、&quot;线上 6 条补出 5 条&quot;、&quot;3~5 天人工抽查&quot;。</p>
+<p>日志实测：</p>
+<ul>
+<li><code>bubble_probe_side</code> 只在 12-01 出现，<strong>101 行，08:25:15Z–12:34:53Z（本地 16:25–20:34）</strong>；</li>
+<li>12-02、12-03 该关键字 <strong>0 行</strong>；12-02 起旁路日志多为&quot;本帧无气泡，跳过&quot;；</li>
+<li><code>crop-queue</code> 现有 <strong>101 个 png 未处理 + 101 个 done</strong>，全部停在 12-01 20:34，之后再无新文件。</li>
+</ul>
+<p><strong>结论</strong>：sidecar 当天晚上就停了，抽查窗口只有 4 小时，不是 3~5 天；页面标题的&quot;B 方案上线&quot;应标注为&quot;试运行&quot;。</p>
+<p><strong>改法</strong>：§23 顶部加一行&quot;试运行 4 小时（12-01 16:25–20:34），12-02 起 sidecar 未运行，队列积压 101 张未处理；V3 未验&quot;。</p>
+<h3>F11｜安装版数字已经是历史</h3>
+<p>原文（§23.7）：<code>60,060,672</code> 字节 / <code>12-01 16:23</code>。
+当前安装目录：<code>60,339,712</code> 字节 / <code>12-04 15:42</code>（已被后续构建覆盖）。
+<strong>改法</strong>：标注&quot;历史快照（12-01）&quot;，或直接删掉这行——它不承担论证作用。</p>
+<h3>F12｜行号锚点整体漂移，而页面自称&quot;逐条对得上代码&quot;</h3>
+<p><code>watcher.rs</code> 六组上报行号：页面写 242/288/424/517/555/596，现为 249/295/434/527/565/606。
+<code>mod.rs:885</code>（&quot;<code>LAST_EMITTED_CARD</code> 只在 <code>emit_chat_card</code> 内更新&quot;）现为 <strong>949</strong>。</p>
+<p><strong>改法</strong>：所有&quot;文件:行号&quot;改成&quot;文件 + 函数名 + 常量名&quot;，页面头只留一个 commit 号。行号是易腐锚点，函数名不是。</p>
+<h3>F13｜&quot;现时架构&quot;已缺一条新链路</h3>
+<p>12-02 main 进了 <code>profile_collect.rs</code>（627 行）、<code>jump.rs</code>（+328 行）、<code>wx_state.rs</code> 等——资料卡采集与跳转链。页面 §10.4 声明&quot;只画三条链，其余不画&quot;，现在至少第四条已进主干，标题&quot;现时架构&quot;不再准确。</p>
+<p><strong>改法</strong>：要么补一节&quot;资料卡采集链&quot;，要么把标题改成&quot;v3 链路架构（截至 11-30）&quot;。</p>
+<hr>
+<h2>五、P1：一处口径冲突，已裁决（12-08）</h2>
+<h3>F14｜<code>paddle-onnx</code> 退出默认特性（老板已拍：改 Cargo.toml）</h3>
+<ul>
+<li><code>AGENTS.md</code> §3：&quot;带 <code>--features paddle-onnx</code> 的构建只用于 ONNX 验证……<strong>不得作为日常运行版本</strong>&quot;。</li>
+<li><code>Cargo.toml</code>：</li>
+</ul>
+<pre><code class="language-toml">[features]
+# 2026-11-04：paddle-onnx 提升为默认特性（并集引擎依赖它；C 级已批）
+default = [&quot;custom-protocol&quot;, &quot;paddle-onnx&quot;]
+</code></pre>
+<p>两者不能同时成立。页面 §16.2 写&quot;paddle-onnx 已是默认特性｜生产在用&quot;，§22.6 又拿 AGENTS 那句当&quot;B 方案不动主构建&quot;的理由——理由自相矛盾。</p>
+<p><strong>建议</strong>：总工二选一——① 承认默认已含，把 AGENTS §3 改成&quot;默认含 paddle-onnx，但实时识别链仍走 WinRT，切换需单独验收&quot;；② 回退默认特性。无论哪条，页面的 §16.2/§22.6 要跟着改。</p>
+<p><strong>裁决（2026-12-08，老板）：走 ②，改 Cargo.toml，恢复&quot;实验特性、按需显式开启&quot;。</strong></p>
+<p>落地：分支 <code>fix/paddle-default-off</code> → <strong>已合入 main</strong>（合并提交 <code>6e487a6</code>，<code>--no-ff</code>）。门禁：<code>cargo check --lib</code> 46.9s、<code>cargo test --lib</code> 943 passed、<code>npm test</code> 484 passed、<code>npm run build</code> 通过、<code>audit:compliance</code> 11/11。</p>
+<blockquote>
+<p>合并时另发现一处更严重的问题：<strong>main 的前端门禁从 12-02 起一直红着</strong>（详见 F17），已一并修好。</p>
+</blockquote>
+<pre><code class="language-diff">-default = [&quot;custom-protocol&quot;, &quot;paddle-onnx&quot;]
++default = [&quot;custom-protocol&quot;]
+</code></pre>
+<p>改动要点：</p>
+<ul>
+<li><code>paddle-onnx</code> 仍在，只是不再默认；需要时 <code>cargo build --features paddle-onnx</code>；</li>
+<li>依据不止 AGENTS §3，11-03 的设计记录原文也是&quot;<code>feature = &quot;paddle-onnx&quot;</code> 默认关&quot;，11-04 那次&quot;提升为默认&quot;本身就是单点偏离；</li>
+<li>影响面已核：所有 ONNX 调用点都有 <code>#[cfg(feature)]</code> / <code>#[cfg(not(feature))]</code> 双分支（<code>commands/phone.rs:1236/1272</code>、<code>pc_mgr.rs:1900/1905/2197/2202</code>、<code>mod.rs:2123</code>），关掉后编译通过、<code>pc_ocr_frames_onnx</code> / <code>hybrid</code> 返回 <code>{&quot;error&quot;: &quot;未启用 paddle-onnx feature…&quot;}</code> 而不是 panic；</li>
+<li>实时识别主链（watcher / 投屏 / 侧别）本来就走 WinRT，不受影响。</li>
+</ul>
+<hr>
+<h2>六、P2：两条工程化欠账</h2>
+<p><strong>F15｜基线文档过期，页面的&quot;去 BASELINE 看&quot;是空指针。</strong>
+<code>docs/BASELINE.md</code> 仍停在 11-24、commit <code>d3c1a76</code>、<code>925 passed</code>，而页面各轮数字是 940/943/944/945。12-08 在 <code>fix/paddle-default-off</code> 上实跑 <code>cargo test --lib</code> 为 <strong>943 passed / 0 failed</strong>（216.8s），仍与 BASELINE 的 925 差 18 条。§18.3 让读者&quot;以 BASELINE 为唯一事实源&quot;，读者去了会看到更旧的数。这条我认领：BASELINE 的维护职责在我这边，本次一并登记，待重跑三件套后回写。</p>
+<p><strong>F16｜51 条断言脚本在 <code>temp/</code>（被 gitignore），根路径写死 <code>E:\Temp-User\wo03-merge</code>。</strong>
+它现在能跑（该 worktree 恰好在 <code>01170f5</code>），但换台机器就废。建议移到 <code>scripts/audit/arch-assertions.mjs</code>、根路径改成仓库根、加 <code>npm run audit:arch</code>，进 <code>gate</code>。</p>
+<hr>
+<h2>六·补｜合并时撞出来的真问题：main 的前端门禁一直红着</h2>
+<p><strong>F17｜<code>npm test</code> 在 main 上自 12-02 起就是红的，没人发现。</strong></p>
+<ul>
+<li>12-02 的 <code>4ff8d37</code>（编辑客户/详情抽屉补齐微信号·地区·个性签名·添加时间）给 <code>buildCustomerPatch</code> 加了 4 个字段：<code>wechat_account</code>、<code>region</code>、<code>signature</code>、<code>added_at</code>；</li>
+<li>对应用例 <code>src/utils/customerForm.test.js</code> 仍按旧的 12 键断言，<code>npm test</code> 从此 <strong>1 failed / 483 passed</strong>；</li>
+<li>12-08 我在 main 树（<code>01170f5</code>）上亲跑复现，不是环境问题：<code>expected { …(15) } to deeply equal { …(11) }</code>，差异就在这 4 个键。</li>
+</ul>
+<p><strong>为什么没被发现</strong>：<code>.githooks/pre-push</code> 只跑 <code>npm test</code>，而且<strong>只在 push 时</strong>跑；main 一直没推远端（本地领先 origin 5 个提交），钩子从未触发。门禁写在钩子里、钩子依赖 push，push 又停了——等于没有门禁。</p>
+<p><strong>处理</strong>：分支 <code>fix/customer-form-test-added-at</code>（<code>ad07b42</code>）只改用例期望、不动实现，<code>vitest</code> 单套件 17/17、全量 484/484 通过，已合入 main（<code>6b9ccb3</code>）。</p>
+<p><strong>建议</strong>：把 <code>npm test</code> 从 pre-push 挪到 pre-commit（或至少加 pre-merge-commit），别让它依赖&quot;推不推&quot;。</p>
+<hr>
+<h2>七、整改清单（按先后）</h2>
+<table>
+<thead>
+<tr>
+<th>序</th>
+<th>事项</th>
+<th>类型</th>
+<th>建议谁做</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>F1–F5 五处事实改写（默认开关/门 1/PC 结论/注入链/合规门措辞）</td>
+<td>改页面</td>
+<td>我</td>
+<td>待办（今天）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>F6–F9 四个数字按留档返修</td>
+<td>改页面</td>
+<td>我</td>
+<td>待办（今天）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>F10–F13 现状段落加&quot;已失效/试运行&quot;标注</td>
+<td>改页面</td>
+<td>我</td>
+<td>待办（今天）</td>
+</tr>
+<tr>
+<td>4</td>
+<td>F14 <code>paddle-onnx</code> 退出默认特性</td>
+<td>改代码</td>
+<td>我（代总工）</td>
+<td><strong>已完成</strong>：<code>cc7b421</code> → 合并 <code>6e487a6</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>F17 main 前端红灯（4ff8d37 遗留）</td>
+<td>改用例</td>
+<td>我（代总工）</td>
+<td><strong>已完成</strong>：<code>ad07b42</code> → 合并 <code>6b9ccb3</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>npm test</code> 挪到 pre-commit，别再依赖 push</td>
+<td>改钩子</td>
+<td>TRAE</td>
+<td>待办（本周）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>audit:compliance 接进钩子；51 条断言入库成门</td>
+<td>改工程</td>
+<td>TRAE</td>
+<td>待办（本周）</td>
+</tr>
+<tr>
+<td>8</td>
+<td>BASELINE 重跑三件套并回写</td>
+<td>改文档</td>
+<td>我</td>
+<td>待办（本周）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>做法建议（防复发）</strong>：这类&quot;活文档&quot;不要再往后追加章节。每节头部带&quot;生效日期 + 代码锚点 commit&quot;，被后文推翻的旧节直接加删除线或灰框标&quot;已失效，见 §X&quot;，而不是留两套答案让读者自己碰。</p>
+<hr>
+<h2>附：证据索引（都可复现）</h2>
+<ul>
+<li>断言实跑：<code>python temp/audit_arch_vs_code.py</code> → <code>TOTAL=51 PASS=51 FAIL=0</code></li>
+<li>手机解析：<code>temp/parse_probe_result.json</code>（28 屏 / gt 101 / parsed 104 / hit 96；19 屏完全一致）</li>
+<li>PC 回放：<code>temp/pc_gt_compare_result.json</code>、<code>temp/pc_eval_result.json</code>（elapsed 852–1696）</li>
+<li>短气泡：<code>temp/pc_short_rescue_result.json</code>、<code>temp/pc_crops_ocr.json</code>（34 张 / 11 张「早」）</li>
+<li>侧别耗时：<code>%LOCALAPPDATA%\com.wechatcrm.app\logs\wechat-crm.log.2026-11-30</code>（19,055 条）</li>
+<li>旁路存活：<code>...log.2026-12-01</code>（side 101 行）、<code>...log.2026-12-02</code>（0 行）、<code>crop-queue</code>（101 png 未处理）</li>
+<li>代码锚点：<code>rule_engine.rs:58/68/789/1041</code>、<code>l2_state.rs:1109</code>、<code>phone_contacts_sync.rs:4300/4640/4685</code>、<code>mod.rs:881/949</code>、<code>Cargo.toml [features]</code></li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
