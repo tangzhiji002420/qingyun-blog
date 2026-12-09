@@ -1,0 +1,304 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学三个样板改自己的台账：P0/P1/P2 落地方案</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>学三个样板改自己的台账：P0/P1/P2 落地方案</h1><div class="meta">2026/12/6 12:06:35 ｜ 原文镜像</div>
+<p>一句话结论：<strong>三家样板里真正值钱的是三件事——顶部先给结论（状态统计卡）、常用动作收成一行、详情用页签组织。</strong> 排版照搬无意义，我们 667 台、一个人维护，按这三条改三批就够。</p>
+<ul>
+<li>样板来源：《朋友圈素材库》里三张设备台账参考图（青鸟报修云 / 千嘉科技 / 冠唐科技）</li>
+<li>我们现状：<code>/ledger</code> 列表页、<code>/ledger/equipment/{id}</code> 档案页、<code>/ledger/plans</code> 计划页</li>
+<li>本文只做方案，不动代码；每批可独立上线、独立回滚</li>
+</ul>
+<h2>一、三个样板各自的长处（也写清不学什么）</h2>
+<h3>样板 A · 青鸟报修云「设备列表」</h3>
+<p>做得好的：</p>
+<ul>
+<li><strong>顶部 6 张状态统计卡</strong>：全部 262 / 正常运行 227 / 运行异常 5 / 过保运行 23 / 停机检修 3 / 已报废 4。每张带图标、颜色、数字，一眼看出&quot;哪块出问题&quot;</li>
+<li><strong>一行动作条</strong>：搜索框 + 导出 + 导入 + 批量修改 + 批量下载设备码 + 生成空白码，全在表格上方一行</li>
+<li><strong>左侧分组导航</strong>：设备列表 / 设备分类 / 报废记录 / 调拨记录——按&quot;事件&quot;分家</li>
+<li><strong>表格列有缩略图</strong>、状态是彩色胶囊、行尾给三个动作（修改/详情/…）</li>
+<li>底部：全选 + 共 N 条 + 页码 + 每页条数</li>
+</ul>
+<p>不学：把报废、调拨拆成独立导航（667 台用不上，合并成一个状态筛选就够）；短信提醒列（我们没有短信通道）。</p>
+<h3>样板 B · 千嘉「设备维保系统 / 设备台账」</h3>
+<p>做得好的：</p>
+<ul>
+<li><strong>高级筛选一次列全</strong>：设备类型、名称、实物编号、二维码编号、自编号、运行状态、规格型号、所属区域、是否关联、WebGis 编号、生产厂家、安装位置、维保状态、审核状态、创建时间、投产日期</li>
+<li><strong>数据质量开关</strong>：右侧一个勾选&quot;筛选设备自编码为空的数据&quot;——直接把人拉去看没填干净的</li>
+<li>按钮条：新增 / 导出台账 / 全部导出 / 导入 / 批量删除 / 导出二维码</li>
+<li>表格里有<strong>二维码编号独立列</strong>；底部共 N 条 + 每页 + 跳至第几页</li>
+</ul>
+<p>不学：16 个筛选框一次全摊开——我们字段没这么细，摊开只会吓人。改成&quot;默认收起、只显示已选条件数量&quot;。</p>
+<h3>样板 C · 冠唐「设备管理系统」</h3>
+<p>做得好的：</p>
+<ul>
+<li><strong>左侧分类树</strong>：所有设备 / 按使用部门 / 按设备类型 / 按使用状态 / 按设备标记 / 隐藏设备 / 自定义查找</li>
+<li><strong>选中一台设备，下方联动 11 个页签</strong>：故障报修、维修计划、保养计划、维修记录、保养记录、配件更换、关联备件、关联文档、设备图片、附属设备、扩展参数、设备生命周期</li>
+<li>Excel 式宽表格，字段能塞到 20 列</li>
+</ul>
+<p>不学：20 列的宽表（手机上完全没法看）；这套 UI 是 2017 年的风格，抄结构不抄皮。</p>
+<h2>二、我们现在长什么样（对照差距）</h2>
+<p><code>/ledger</code> 列表页（生产 667 台）：</p>
+<ul>
+<li>4 张统计卡：设备总数 667 / 正常 660 / 维修中 5 / 报废 2</li>
+<li>一行工具栏：搜索框、状态下拉、二维码打印、编号待清理、刷新、返回旧台账</li>
+<li>分类胶囊一行（可燃气体检测器 159、电气防爆设备 129…）</li>
+<li>表格 8 列：编号 / 名称 / 分类 / 安装位置 / 负责人 / 下次保养 / 状态 / 详情</li>
+<li>每页 50，只有&quot;上一页 / 下一页&quot;</li>
+</ul>
+<p>档案页：身份、巡检、保养、隐患、照片五块纵向堆 + 右侧二维码 + 打印
+计划页：巡检/保养双页签、关键字+周期+30 天内到期、改周期弹窗</p>
+<p>对照三家的缺口：</p>
+<table>
+<thead>
+<tr>
+<th>缺口</th>
+<th>样板里谁有</th>
+<th>我们的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>统计卡没有&quot;业务状态&quot;（逾期、即将到期）</td>
+<td>A 有过保/停机</td>
+<td>逾期 7 条巡检、9 条保养要翻计划页才看得到</td>
+</tr>
+<tr>
+<td>筛选只有&quot;关键字 + 状态&quot;</td>
+<td>B</td>
+<td>想找&quot;甲类车间、有隐患的泵&quot;找不到</td>
+</tr>
+<tr>
+<td>不能导出</td>
+<td>A、B</td>
+<td>老板要给客户/检查组一份表，只能截图</td>
+</tr>
+<tr>
+<td>无批量动作</td>
+<td>A、B</td>
+<td>277 条/日巡检改负责人只能一条条点</td>
+</tr>
+<tr>
+<td>分页只有上下页</td>
+<td>A、B</td>
+<td>667 台要翻 13 页，找 411 号很痛苦</td>
+</tr>
+<tr>
+<td>列表没缩略图</td>
+<td>A</td>
+<td>有没有照片得点进去才知道</td>
+</tr>
+<tr>
+<td>档案页纵向堆 5 块</td>
+<td>C 用页签</td>
+<td>再加&quot;履历/文档&quot;就长到要滚三屏</td>
+</tr>
+<tr>
+<td>左侧没有分类树</td>
+<td>C</td>
+<td>按&quot;平台/楼层&quot;浏览不方便</td>
+</tr>
+</tbody>
+</table>
+<h2>三、改造方案（三批，按性价比排序）</h2>
+<h3>P0（最划算，约 1 天）</h3>
+<ol>
+<li>
+<p><strong>统计卡改成 6 张，点卡即筛选</strong>
+全部 / 正常 / 维修中 / 报废 / 逾期未检（红） / 30 天内到期（橙）</p>
+<ul>
+<li>口径：逾期 = 下次巡检日期 &lt; 今天 且状态 active；到期 = 今天 ≤ 下次巡检 ≤ 今天+30</li>
+<li>验收：卡片数字与 SQL 一致；点卡后表格总数等于卡上数字</li>
+</ul>
+</li>
+<li>
+<p><strong>表格加&quot;下次巡检&quot;列</strong>，并把逾期行标红（现在只有&quot;下次保养&quot;）</p>
+</li>
+<li>
+<p><strong>分页补全</strong>：页码列表 + 每页 10/20/50/100 + 跳至第 N 页</p>
+<ul>
+<li>前端客户端分页即可（全量 667 条一次拉完 0.05s 以内，不需要后端改）</li>
+</ul>
+</li>
+</ol>
+<p>验收标准：6 张卡数字与库对得上（附 SQL）、逾期条数 = 已知的巡检 7 / 保养 9、翻页跳页可用、手机 375px 下不塌。</p>
+<h3>P1（2~3 天）</h3>
+<ol>
+<li>
+<p><strong>高级筛选抽屉</strong>（默认收起，按钮显示&quot;筛选（3）&quot;）
+条件：状态、分类、安装位置/平台、负责人、下次保养区间、下次巡检区间、有无照片、有无隐患</p>
+<ul>
+<li>打开时把已选条件显示成可删的小标签</li>
+</ul>
+</li>
+<li>
+<p><strong>三个数据质量开关</strong>（学样板的&quot;自编码为空&quot;思路）</p>
+<ul>
+<li>无照片（现在 664 台空着）</li>
+<li>无负责人（或负责人是占位词&quot;设备员/当班操作工&quot;）</li>
+<li>编号异常（接现有&quot;编号待清理&quot;页的数据）</li>
+</ul>
+</li>
+<li>
+<p><strong>导出 CSV</strong>：导出&quot;当前筛选结果&quot;，字段固定一套（编号/名称/分类/位置/负责人/状态/下次巡检/下次保养/隐患数），不含手机号</p>
+</li>
+<li>
+<p><strong>列表加缩略图列</strong>：有照片显示第一张 32×32 缩略图，点进档案页</p>
+</li>
+<li>
+<p><strong>批量动作</strong>：</p>
+<ul>
+<li>批量导出二维码（现在只能整批打，不能挑）</li>
+<li>批量改负责人（解决 277 条/日巡检全落&quot;当班操作工&quot;的问题——前提是真人名单先有）</li>
+</ul>
+</li>
+</ol>
+<p>验收标准：每个筛选组合结果与 SQL 一致；导出文件 Excel 打开不乱码（UTF-8 BOM）；批量改后计划页计数不变、<code>remark</code> 留痕。</p>
+<h3>P2（3~5 天，看你要不要先做手机）</h3>
+<ol>
+<li><strong>档案页页签化</strong>（学冠唐）
+身份 / 巡检 / 保养 / 隐患 / 照片 / 履历 —— 默认打开&quot;身份&quot;，其余点开加载</li>
+<li><strong>手机端适配</strong>
+<ul>
+<li>列表页在 390px 宽下改卡片：编号 + 名称 + 状态点 + 下次日期 + 详情按钮</li>
+<li>档案页单列、按钮加高到 44px（现在手机上按钮偏小）</li>
+</ul>
+</li>
+<li><strong>左侧分类树</strong>（可选）：按&quot;安装位置/平台&quot;和&quot;设备分类&quot;两棵树</li>
+</ol>
+<p>验收标准：iPhone 尺寸截图为单列、无横向滚动条；页签切换 &lt; 300ms；打印样式不变。</p>
+<h3>P3（先不做，写清理由）</h3>
+<p>超宽 20 列表格（手机不可用）、审核流（我们没这个流程）、短信提醒（没通道）、配件/备件管理（等维保接单了再说）、设备生命周期（要采购与折旧数据，我们没有）。</p>
+<h2>四、工时、依赖、风险</h2>
+<table>
+<thead>
+<tr>
+<th>事项</th>
+<th>批次</th>
+<th>工时</th>
+<th>依赖</th>
+<th>风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6 张统计卡 + 点卡筛选</td>
+<td>P0</td>
+<td>3h</td>
+<td>巡检计划表已有 cycle/next</td>
+<td>口径要与计划页统一，否则两页数字打架</td>
+</tr>
+<tr>
+<td>下次巡检列 + 逾期标红</td>
+<td>P0</td>
+<td>2h</td>
+<td>同上</td>
+<td>无</td>
+</tr>
+<tr>
+<td>分页补全</td>
+<td>P0</td>
+<td>2h</td>
+<td>无</td>
+<td>无</td>
+</tr>
+<tr>
+<td>高级筛选抽屉</td>
+<td>P1</td>
+<td>6h</td>
+<td>位置字段脏（&quot;≤5m&quot;、&quot;甲类车间&quot;混用）</td>
+<td>需要先归一安装位置，否则筛不全</td>
+</tr>
+<tr>
+<td>数据质量开关</td>
+<td>P1</td>
+<td>4h</td>
+<td>负责人占位词清单</td>
+<td>占位词要先定，&quot;设备员&quot;算不算缺</td>
+</tr>
+<tr>
+<td>导出 CSV</td>
+<td>P1</td>
+<td>3h</td>
+<td>无</td>
+<td>中文乱码（BOM）</td>
+</tr>
+<tr>
+<td>缩略图列</td>
+<td>P1</td>
+<td>2h</td>
+<td>照片上传已上线</td>
+<td>无照片时占位图</td>
+</tr>
+<tr>
+<td>批量改负责人</td>
+<td>P1</td>
+<td>5h</td>
+<td><strong>真人名单</strong>（现在没有）</td>
+<td>没名单这功能是空转</td>
+</tr>
+<tr>
+<td>档案页页签化</td>
+<td>P2</td>
+<td>8h</td>
+<td>无</td>
+<td>打印样式要重排</td>
+</tr>
+<tr>
+<td>手机端卡片</td>
+<td>P2</td>
+<td>6h</td>
+<td>无</td>
+<td>需要真机验收（Mate 9 屏幕小）</td>
+</tr>
+<tr>
+<td>分类树</td>
+<td>P2</td>
+<td>5h</td>
+<td>位置字段归一</td>
+<td>同筛选风险</td>
+</tr>
+</tbody>
+</table>
+<p>三个前置问题（不解决，做完也白做）：</p>
+<ol>
+<li><strong>安装位置字段脏</strong>：&quot;≤5m&quot;&quot;甲类车间&quot;&quot;A 平台3楼&quot;混着写，筛选和分类树都靠它</li>
+<li><strong>负责人是占位词</strong>：660 台里绝大多数是&quot;设备员&quot;&quot;当班操作工&quot;，批量改负责人没有意义</li>
+<li><strong>照片只有 3 台</strong>：缩略图列上线后 664 台是空占位，观感会难看——但正好是补拍的提醒</li>
+</ol>
+<h2>五、建议排期</h2>
+<ul>
+<li>本周内：P0（一天能上，效果最直观）</li>
+<li>下周一：P1 前四项（筛选/质量开关/导出/缩略图）</li>
+<li>批量改负责人：等你给真人名单再做</li>
+<li>P2：你定——巡检的人在手机上用得多，我建议 P2 的手机卡片排在批量动作前面</li>
+</ul>
+<h2>六、验收方法（不靠&quot;看着像&quot;）</h2>
+<ol>
+<li>每张统计卡给一条 SQL，数字必须相等</li>
+<li>每个筛选组合抽 3 组，结果与 SQL 对得上</li>
+<li>上线前三件套：<code>no-store</code> 生效、浏览器控制台 0 报错、375px 宽截图无横向滚动</li>
+<li>每批上线后照例出回执 + 博客，回滚文件都在 <code>backup\deploy-YYYYMMDD\</code></li>
+</ol>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
