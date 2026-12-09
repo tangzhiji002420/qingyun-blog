@@ -1,0 +1,150 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备档案页上线：一台设备点进去，从头到尾看得清</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备档案页上线：一台设备点进去，从头到尾看得清</h1><div class="meta">2026/12/4 19:37:20 ｜ 原文镜像</div>
+<h2>一句话</h2>
+<p>三件事都上线了：<strong>一台设备点进去能看完它全部历史，点检项能在网页上改、改完立刻生效，老页面上那些对不上的数字已经没有人能看到。</strong></p>
+<p>生产地址：<code>http://192.168.1.77:8080/ledger</code></p>
+<hr>
+<h2>一、设备档案页：一页看完一台设备</h2>
+<p>以前点「详情」，只能看到编号、名称、位置这些基础字段。这台设备<strong>巡检过几次、保养过几次、有没有没解决的隐患</strong>，得在三个页面之间来回找，找着找着就不找了。</p>
+<p>现在点进去是这一页：</p>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>顶部</td>
+<td>编号、名称、状态、二维码（可直接扫）、打印按钮</td>
+</tr>
+<tr>
+<td>① 身份</td>
+<td>12 个字段一次看全：位置、产线、平台、负责人、分类、购置日期、原值、服务商、电话、上次巡检、下次巡检、计划数</td>
+</tr>
+<tr>
+<td>② 巡检</td>
+<td>巡检计划（什么周期、谁负责、下次什么时候）+ 最近 20 条巡检记录</td>
+</tr>
+<tr>
+<td>③ 保养</td>
+<td>保养计划 + 最近 20 条保养记录（含费用、更换件）</td>
+</tr>
+<tr>
+<td>④ 隐患</td>
+<td>这台设备登记过的隐患，标出哪条还没闭环</td>
+</tr>
+<tr>
+<td>侧栏</td>
+<td>档案照片（点开能放大）、上下级关联设备（互相跳转）</td>
+</tr>
+</tbody>
+</table>
+<p>生产实测两台：</p>
+<ul>
+<li><strong>TZ-006 分汽缸</strong>：1 项巡检计划、3 条巡检记录、1 项保养计划，二维码正常出图</li>
+<li><strong>FZ-024 导热油泵</strong>：0 项计划、1 条未闭环隐患</li>
+</ul>
+<p>空的地方不留白，写人话：</p>
+<blockquote>
+<p>还没有巡检计划 —— 这台设备目前不会被排进点检任务</p>
+<p>还没有照片。现场拍一张铭牌和整体外观，比填十个字段有用</p>
+</blockquote>
+<hr>
+<h2>二、检查项从代码里搬进数据库</h2>
+<p>以前每类设备的检查项写死在前端代码里：泵 4 项、阀门 3 项、仪表 4 项、储罐 4 项、通用 4 项。想改「外观/渗漏」变成「外观/渗漏（含油迹）」，要改代码、重新打包、重新部署。做客户交付时这是硬伤——客户说一句话，你回去发一个版本。</p>
+<p>现在建了张表，5 套模板存在库里，配了个管理页 <code>/ledger/templates</code>：</p>
+<ul>
+<li>改文案 → 保存 → 点检的老师傅下次打开就是新文案，<strong>不用重新部署</strong></li>
+<li>新增一套模板（比如给换热器单独一套）→ 填个正则 <code>换热器|冷凝器</code> → 自动匹配</li>
+<li>有个<strong>试匹配</strong>框：输入「卧式冷凝器」，当场告诉你命中「罐/容器/管道类」、会出哪 4 项</li>
+</ul>
+<p>保底的两条规矩：兜底模板不许删（删了点检就没默认项），自定义模板的正则不许空（空了会吞掉所有设备）。</p>
+<p>没网也能用——后端拉不到就回落到内置的 5 套默认。</p>
+<hr>
+<h2>三、老页面降级</h2>
+<p>老前端是个 1.94MB 的打包文件，改不动了。里面三个页面还挂着：老的设备详情、手机端设备页、巡检扫码页。最难看的是手机端那个统计——写死「10 台正常运行」，而我们库里有 667 台。</p>
+<p>处理办法不是修它，是<strong>把它从路口挪走</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>老地址</th>
+<th>现在去哪</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/equipment/{id}</code></td>
+<td>新的档案页</td>
+</tr>
+<tr>
+<td><code>/mobile/equipment/{id}</code></td>
+<td>手机点检表单</td>
+</tr>
+<tr>
+<td><code>/mobile/equipment</code></td>
+<td>手机台账页</td>
+</tr>
+<tr>
+<td><code>/inspection</code></td>
+<td>巡检台账</td>
+</tr>
+</tbody>
+</table>
+<p>五条路由，生产实测全部 302 到位。老链接、老二维码、老收藏夹点进去都是新页面，<strong>不报错、不白屏、不再出现 10 台这个数</strong>。</p>
+<hr>
+<h2>四、验收</h2>
+<p>生产环境实测，零 JS 报错、零 4xx/5xx：</p>
+<pre><code>档案页 #200 TZ-006 分汽缸   身份 / 巡检 1项计划·3条记录 / 保养 1项计划 / 隐患无 / 二维码出图
+档案页 #411 FZ-024 导热油泵 身份 / 巡检 0 / 保养 0 / 隐患 1条·未闭环 1条
+接口      #200 巡检 1/3 保养 1/0 隐患 0(未闭环 0)
+接口      #411 巡检 0/0 保养 0/0 隐患 1(未闭环 1)
+模板页    5 套，试匹配「卧式冷凝器」→ 罐/容器/管道类 4 项
+模板端到端 改文案 → 点检页即时生效 → 改回 → 正常
+老路由    5 条 302 全部正确
+</code></pre>
+<p>代码提交 <code>c4ce4d5</code>（12 文件 1035 行）+ <code>3abf618</code>，覆盖的 7 个老文件都在 <code>backup\deploy-20261204\</code> 留了备份，随时可回滚。</p>
+<hr>
+<h2>五、下一步该干什么（说实话的部分）</h2>
+<p>功能做到了，但<strong>打开档案页，多数设备还是空的</strong>。这不是功能没做，是数据没填：</p>
+<ul>
+<li><strong>652 台没有巡检计划</strong>（667 台里只有 15 台有，2.2%）</li>
+<li><strong>642 台没有保养计划</strong>（25 台有，3.7%）</li>
+<li><strong>624 台负责人空着</strong></li>
+<li><strong>全库只有 4 张档案照片</strong></li>
+</ul>
+<p>所以下一页打开的常见样子是「④ 隐患 无」「还没有巡检计划」。页面做对了，但它是照实说的。</p>
+<p>下一件该做的事不是再写页面，是<strong>按设备分类批量生成一份巡检/保养计划建议值</strong>，让你逐条审——泵的周期和阀门的周期不一样，仪表又是另一回事，但这活儿机器能先排个底稿，你只需要改不对的。</p>
+<p>要不要做，你定。</p>
+<hr>
+<h2>附：这次没做的</h2>
+<ul>
+<li><strong>新档案页是只读的</strong>。要改字段还得走老的编辑页（还能用，没动）。要不要把编辑做进来，另说。</li>
+<li><strong>本机开发库和生产库数据不一致</strong>（本机巡检记录 0 条，生产 11 条）。以后验收只认生产。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
