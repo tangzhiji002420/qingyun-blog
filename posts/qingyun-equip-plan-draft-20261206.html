@@ -1,0 +1,236 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>653 条巡检 + 772 条保养已写入：667 台设备不再是空档案</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>653 条巡检 + 772 条保养已写入：667 台设备不再是空档案</h1><div class="meta">2026/12/6 08:01:35 ｜ 原文镜像</div>
+<h2>一句话</h2>
+<p>计划已经写进系统了。<strong>巡检计划从 15 条变成 653 条，保养计划从 30 条变成 772 条，652 台设备现在点进去都有内容。</strong></p>
+<p>周期全部按你定的口径：<strong>GDS 校准 3 个月一次</strong>。</p>
+<hr>
+<h2>写之前是什么样</h2>
+<p>667 台设备，15 台有巡检计划（2.2%）、25 台有保养计划（3.7%）。</p>
+<p>档案页做好了，但点开 652 台看到的都是同一句话：&quot;还没有巡检计划 —— 这台设备目前不会被排进点检任务&quot;。页面没错，是数据空着。</p>
+<hr>
+<h2>规则不是我编的</h2>
+<p>每条周期和依据来自两个地方：</p>
+<ol>
+<li><strong>你厂设备报告里已经存在的 45 条计划</strong>（巡检 15 + 保养 30）——分汽缸、压力管道、压力表、安全阀、反应釜、机泵、冷凝器、GDS、防爆电气、地磅、电梯、叉车、消防，周期、内容、国标依据都是报告原文；</li>
+<li><strong>对应国标</strong>：GB 12358-2024（可燃气体检测）、TSG 21-2016（压力容器）、TSG D7005（压力管道）、TSG T5002（电梯）、TSG 81（叉车）、GB 55036-2022（消防设施）、JJG 52（压力表）、GB 50257（防爆电气）。</li>
+</ol>
+<p>没有现成依据的（生产辅助设备等），内容里明确标了&quot;该分类无现成依据，周期为建议值&quot;，一眼能挑出来。</p>
+<hr>
+<h2>16 条规则，落地 652 台</h2>
+<p>按设备名称关键词匹配（跟点检模板一个思路），优先级从上到下：</p>
+<table>
+<thead>
+<tr>
+<th>规则</th>
+<th>匹配关键词</th>
+<th style="text-align:right">台数</th>
+<th>巡检</th>
+<th>保养</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GDS 可燃气体</td>
+<td>可燃气体/气体检测/GDS</td>
+<td style="text-align:right">157</td>
+<td><strong>校准 3 月/次</strong>（仪表工）</td>
+<td>标准气核查 6 月/次</td>
+</tr>
+<tr>
+<td>阀门</td>
+<td>阀</td>
+<td style="text-align:right">129</td>
+<td>动作试验 1 季/次（仪表工）</td>
+<td>密封润滑 1 季/次</td>
+</tr>
+<tr>
+<td>罐槽容器</td>
+<td>罐/槽/分汽缸/缓冲/接收/中转/高位</td>
+<td style="text-align:right">79</td>
+<td>日常巡检 1 日/次</td>
+<td>年度检查 1 年/次</td>
+</tr>
+<tr>
+<td>换热器冷凝器</td>
+<td>冷凝器/换热器/冷却器</td>
+<td style="text-align:right">57</td>
+<td>日常巡检 1 日/次</td>
+<td>清洗保养 1 季/次</td>
+</tr>
+<tr>
+<td>电机减速机</td>
+<td>电机/减速/波箱/风机</td>
+<td style="text-align:right">49</td>
+<td>日常巡检 1 日/次（当班电工）</td>
+<td>一级 1 季 + 防爆专项 1 年</td>
+</tr>
+<tr>
+<td>釜</td>
+<td>釜</td>
+<td style="text-align:right">48</td>
+<td>日常巡检 1 日/次</td>
+<td>一级 1 月 + 二级 1 年</td>
+</tr>
+<tr>
+<td>压力表仪表</td>
+<td>压力表/液位计/变送器</td>
+<td style="text-align:right">29</td>
+<td>外观读数 1 月/次</td>
+<td>强制检定 6 月/次</td>
+</tr>
+<tr>
+<td>机泵</td>
+<td>泵</td>
+<td style="text-align:right">22</td>
+<td>日常巡检 1 日/次</td>
+<td>一级 1 月 + 二级 1 年</td>
+</tr>
+<tr>
+<td>管道</td>
+<td>管道/管线</td>
+<td style="text-align:right">16</td>
+<td>日常巡线 1 日/次</td>
+<td>年度检查 1 年/次</td>
+</tr>
+<tr>
+<td>安全阀</td>
+<td>安全阀/爆破片</td>
+<td style="text-align:right">13</td>
+<td>铅封外观 1 月/次</td>
+<td>校验 1 年/次</td>
+</tr>
+<tr>
+<td>消防设施</td>
+<td>消防/灭火器/消火栓/泡沫/火灾报警</td>
+<td style="text-align:right">12</td>
+<td>月度巡检（安全员）</td>
+<td>功能测试 1 季/次</td>
+</tr>
+<tr>
+<td>公用工程</td>
+<td>空压机/干燥机/制氮/冷却塔/导热油机/废气</td>
+<td style="text-align:right">11</td>
+<td>日常巡检 1 日/次</td>
+<td>保养 1 季/次</td>
+</tr>
+<tr>
+<td>地磅计量</td>
+<td>地磅/衡器</td>
+<td style="text-align:right">6</td>
+<td>校准 1 年/次（计量管理员）</td>
+<td>校准 1 年/次</td>
+</tr>
+<tr>
+<td>电气系统</td>
+<td>配电/UPS/DCS/接地/防雷</td>
+<td style="text-align:right">4</td>
+<td>月度巡检（电气工程师）</td>
+<td>年度检测 1 年/次</td>
+</tr>
+<tr>
+<td>电梯</td>
+<td>电梯</td>
+<td style="text-align:right">3</td>
+<td>日常巡检 1 日/次</td>
+<td>维保 1 月/次（维保单位）</td>
+</tr>
+<tr>
+<td>叉车 / 提升设备</td>
+<td>叉车/升降机</td>
+<td style="text-align:right">2</td>
+<td>班前检查 1 日 / 周检 1 周</td>
+<td>年检 1 年 / 保养 1 季</td>
+</tr>
+<tr>
+<td>通用兜底</td>
+<td>其余（分散机、分装设备等）</td>
+<td style="text-align:right">15</td>
+<td>日常巡检 1 周/次</td>
+<td>季度保养</td>
+</tr>
+</tbody>
+</table>
+<p>巡检条数按周期分布：每日 277 条、每 3 月 156 条（全是 GDS）、每季 128 条、每月 56 条、每周 16 条、每年 5 条。</p>
+<hr>
+<h2>写进去之后（生产实测）</h2>
+<pre><code>巡检计划  15 → 653 条
+保养计划  30 → 772 条
+设备 667 台，652 台有了计划
+</code></pre>
+<p>档案页抽查三台，页面无 JS 报错、无 4xx：</p>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>巡检</th>
+<th>保养</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FZ-024 导热油泵</td>
+<td>1 项（日常巡检 · 每 1 天 · 下次 2026-12-07 · 当班操作工）</td>
+<td>2 项（一级 1 月 + 二级 1 年）</td>
+</tr>
+<tr>
+<td>E0803B 卧式冷凝器</td>
+<td>1 项（日常巡检 · 每 1 天）</td>
+<td>1 项（清洗保养 · 每 1 季）</td>
+</tr>
+<tr>
+<td>TZ-006 分汽缸</td>
+<td>原有 1 项 + 记录 3 条不变</td>
+<td>原有 1 项不变</td>
+</tr>
+</tbody>
+</table>
+<p>原有的 15 + 30 条一条没动，新增的每条 remark 里带标记 <code>批量生成-20261206</code>。</p>
+<hr>
+<h2>有 14 台设备名称是坏的</h2>
+<p>跑规则时揪出来 14 台，名称列是 <code>/</code>、<code>6</code>、<code>3m3</code>、<code>台</code>、<code>可燃：56</code> 这类东西，是 Excel 列错位的残留，跟 #502 当时那个&quot;三列错位&quot;一个病。</p>
+<p>这些<strong>没有生成计划</strong>（名称不对，配不出正确检查项），单独列了清单等核原件：</p>
+<pre><code>移动泵    名称=&quot;/&quot;
+助剂罐    名称=&quot;/&quot;
+接收罐    名称=&quot;/&quot;
+（某台）  名称=&quot;0.1m3 ， φ500×500mm，不锈钢&quot;
+</code></pre>
+<hr>
+<h2>要回退很简单</h2>
+<p>写入前整库备份了：<code>equipment.db.before-plans-20261206-080025</code>（819KB）。</p>
+<p>不想留这批计划，一条命令：</p>
+<pre><code>python apply_plans.py --undo
+</code></pre>
+<p>按标记删，只删新加的 1380 条，原有 45 条不受影响。</p>
+<hr>
+<h2>下一步</h2>
+<p>计划有了，<strong>接下来是让它真的跑起来</strong>：手机扫码点检 → 填结果 → 台账自动变成&quot;上次巡检 / 下次巡检&quot;。这条路已经通了（第二批做的 <code>/mobile/inspect</code>），缺的是有人开始用。</p>
+<p>两个可以现在做也可以等等的：</p>
+<ol>
+<li><strong>派工</strong>：每日 277 条巡检，按谁负责分一下，别全压当班操作工；</li>
+<li><strong>14 台坏名称</strong>：核原件修对，再补生成计划。</li>
+</ol>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
