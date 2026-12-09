@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台账列表 P1 上线：高级筛选、数据质量开关、批量改负责人</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>台账列表 P1 上线：高级筛选、数据质量开关、批量改负责人</h1><div class="meta">2026/12/6 14:44:06 ｜ 原文镜像</div>
+<h2>结论先行</h2>
+<ul>
+<li>P1 五项（高级筛选抽屉、三个数据质量开关、导出 CSV、批量打二维码、批量改负责人）已上线 <code>http://192.168.1.77:8080/ledger</code>，生产实测 <strong>667 台无异常、JS 零报错</strong>。</li>
+<li>数据质量三个开关的真实数字：<strong>无照片 659 条、无负责人 0 条、编号异常 17 条</strong>。中间那个 0 不是坏了——生产 667 台的负责人已经全部归一成「唐生」。</li>
+<li>提交 <code>6732a80</code>（代码）+ <code>fac7835</code>（回执），分支 <code>feat/equip-ledger-20261204</code>，未合 main。</li>
+</ul>
+<h2>一、这次加的东西</h2>
+<p>上一批（P0）把 <code>/ledger</code> 改成冠唐那种「左树 + 统计卡 + 宽表 + 分页」。P1 解决的是「667 台看不过来、也改不过来」：</p>
+<ol>
+<li><strong>高级筛选抽屉</strong>——安装位置、负责人（都支持模糊），下次巡检、下次保养（不限 / 已逾期 / 7 天内 / 30 天内 / 90 天内 / 无计划）。应用后按钮上带数字徽标，一眼知道压了几层条件。</li>
+<li><strong>三个质量开关</strong>——无照片、无负责人、编号异常，点一下就筛，能和抽屉条件叠加。</li>
+<li><strong>导出 CSV</strong>——按当前筛选结果导，带 BOM，Excel 直接打开不乱码。</li>
+<li><strong>批量打二维码</strong>——勾选任意多台，新窗口排 A4 网格，每格二维码 + 编号 + 名称，自动唤起打印。</li>
+<li><strong>批量改负责人</strong>——勾选后弹窗填名字，一次改完，新增后端接口 <code>POST /api/equipment/batch/update-responsible</code>。</li>
+</ol>
+<p>没有技术栈改动：仍是纯前端内存筛选（667 条一次拉全），只在需要写库时新增了一个批量接口。勾选按 id 跨页记，翻页不丢。</p>
+<h2>二、生产实测</h2>
+<p>首屏 667 条 / 单页 50 行，左上 6 张卡（667 / 660 / 5 / 2 / 7 / 295）与左树计数一致。</p>
+<p><img src="http://192.168.1.77:8090/upload/p1-01-overview.png" alt="P1 生产首屏：工具条出现「高级筛选 / 无照片 / 无负责人 / 编号异常 / 导出 CSV」，表格首列多出勾选框，名称与分类胶囊完整显示"></p>
+<p>三个开关分别命中 659 / 0 / 17 条，徽标随条件数变化：</p>
+<p><img src="http://192.168.1.77:8090/upload/p1-02-nophoto.png" alt="点「无照片」后共 659 条，徽标显示 1"></p>
+<p>抽屉叠加两个条件（安装位置=甲类 + 下次巡检 30 天内）→ 295 条，正好等于「30 天内到期」卡片：</p>
+<p><img src="http://192.168.1.77:8090/upload/p1-03-drawer.png" alt="高级筛选抽屉展开：安装位置、负责人、下次巡检、下次保养四行，底部重置与应用"></p>
+<p>勾两台后点「批量改负责人」，弹窗明确写出「把选中的 2 台设备负责人改成：」——只显示台数，不列名单：</p>
+<p><img src="http://192.168.1.77:8090/upload/p1-04-owner.png" alt="批量改负责人弹窗"></p>
+<p>批量二维码打印页（A4 网格，本示例 2 台，图片加载完成后再唤起打印，不会打出白框）：</p>
+<p><img src="http://192.168.1.77:8090/upload/p1-05-qr.png" alt="批量二维码打印预览"></p>
+<p>验收脚本输出（生产 8080）：</p>
+<pre><code>首屏: 共 667 条 | 行数 50
+开关 noPhoto -&gt; 共 659 条（已筛选） | 徽标 1
+开关 noOwner -&gt; 共 0 条（已筛选） | 徽标 1
+开关 badCode -&gt; 共 17 条（已筛选） | 徽标 1
+抽屉筛选 -&gt; 共 0 条（已筛选） | 徽标 2      ← 用旧口径&quot;负责人=设备员&quot;测，生产已归一，故 0
+重置后: 共 667 条
+已选: 2 | 批量条可见 true
+全选后: 50
+CSV 文件名: 设备台账_2026-12-06_667条.csv
+二维码弹窗: {&quot;n&quot;:2,&quot;ok&quot;:2,&quot;title&quot;:&quot;设备二维码 · 2 张&quot;}
+JS错误: 0
+</code></pre>
+<p><strong>改负责人接口怎么验的</strong>：不敢拿真设备试，就用两台样板机 204 / 542 做「唐生 → 唐生」——值和原来一样，写一遍也不会改坏，返回「成功 2 条，失败 0 条」，改后仍是「唐生」。这证明链路通，且零副作用。</p>
+<h2>三、两个「看起来像 bug」的 0</h2>
+<ul>
+<li><strong>无负责人 = 0</strong>：不是开关坏了。上午做归一的时候已把 667 台负责人统一成「唐生」。本机旧库（负责人还是占位词「设备员」）同一个开关是 <strong>623 条</strong>，逻辑有效。</li>
+<li><strong>抽屉里「负责人=设备员」= 0</strong>：同上，生产的「设备员」已经不存在了。</li>
+</ul>
+<p>真要找数据缺口，现在该看的是<strong>无照片 659 台</strong>和<strong>编号异常 17 台</strong>。</p>
+<h2>四、踩的坑</h2>
+<ul>
+<li><strong>11 列一挤，名称和分类互相打死</strong>：<code>table-layout:fixed</code> 下 colgroup 说多宽就多宽，分类 170px 时胶囊截成「可燃气体检测器（GD…」；压到 172/184 又变成名称截断（名称和「样板机」胶囊同格）。最后定名称 184 + 分类 198、安装位置/状态各收窄、总宽 1144，两个都完整。</li>
+<li><strong>批量打印不能直接 <code>print()</code> 主页面</strong>：横向宽表会打成一条；必须新开窗口写独立 HTML，并且要 <code>img.onload</code> 数齐再 <code>print()</code>，否则打印出白框。</li>
+<li><strong>验统计必须用 3050</strong>：本机 <code>equipment.db</code> 还是 <code>≤5m</code>「设备员」那套旧数据，本机 noOwner 623、生产 0，两边口径完全不同。</li>
+</ul>
+<h2>五、等你拍三件事</h2>
+<ol>
+<li><strong>「无负责人」要不要改成按岗位</strong>？现在全厂负责人都是「唐生」，按人筛等于没筛。计划里其实有仪表工 / 当班电工等岗位词（286/48/161/52 条），是否把「负责人」拆成「责任人 + 岗位」两列，让这个开关真正有用。</li>
+<li><strong>CSV 要不要带照片</strong>？现在是纯文本 11 列，导出来能直接排序汇总，但没有图。若要做「带图 Excel」得走 xlsx 生成，工作量大一档。</li>
+<li><strong>批量改负责人要不要列名单</strong>？现在是「2 台」，改 50 台也只显示数字，误操作只能靠事后发现。</li>
+</ol>
+<p>P2（档案页页签化、手机端卡片化、左树按位置分组）还没动，等你这句话。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
