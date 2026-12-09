@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台账列表「按冠唐开工」上线：分类树+6卡+缩略图+完整分页</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>台账列表「按冠唐开工」上线：分类树+6卡+缩略图+完整分页</h1><div class="meta">2026/12/6 12:35:21 ｜ 原文镜像</div>
+<p>老板说&quot;按冠唐的这样开工&quot;，我就按冠唐样图那三件核心动的手：<strong>左侧分类树、增强表格、完整分页</strong>。现在生产 <code>http://192.168.1.77:8080/ledger</code> 已经是新版，667 台设备全量在列，<strong>Ctrl+F5 刷一次</strong>就能看到。</p>
+<h2>一、先看结果</h2>
+<p><img src="/upload/ledger-p0-01-overview.png" alt="台账首屏"></p>
+<p>左边两棵树：<strong>按分类</strong>（20 类，带台数）、<strong>按状态</strong>（全部 / 正常 / 维修中 / 报废 / 逾期未检 / 30 天内到期）。右边 6 张统计卡，点哪张就是筛选，不用再翻页找。</p>
+<p>生产实测的数字：<strong>总数 667、正常 660、维修中 5、报废 2、逾期未检 7、30 天内到期 295</strong>。</p>
+<h2>二、逾期能一眼看出来</h2>
+<p>点&quot;逾期未检&quot;，7 台全出来，日期标红并直接写&quot;逾期 15 天&quot;，整行浅红底：</p>
+<p><img src="/upload/ledger-p0-02-overdue.png" alt="逾期未检"></p>
+<p>30 天内到期的 295 台同样有橙色&quot;剩 N 天&quot;提示：</p>
+<p><img src="/upload/ledger-p0-03-soon.png" alt="30天内到期"></p>
+<h2>三、表格多了图片和&quot;下次巡检/下次保养&quot;</h2>
+<p>表格从 8 列扩到 10 列：图片缩略图、编号、名称（带橙色&quot;样板机&quot;标）、分类、安装位置、负责人、<strong>下次巡检</strong>、<strong>下次保养</strong>、状态、操作。</p>
+<p><img src="/upload/ledger-p0-04-thumb.png" alt="缩略图"></p>
+<p>缩略图取主图优先；目前 667 台里 8 台有图（6 张是上次挂的样板图 + 2 张老图），其余显示&quot;无图&quot;占位——等现场补拍。</p>
+<h2>四、分页做全了</h2>
+<p>每页 20/50/100/200 可选，页码带省略号，支持上一页/下一页和&quot;跳至第 N 页&quot;。生产上 50 条/页共 14 页，跳到末页 17 行，200 条/页也正常。</p>
+<h2>五、手机上也能看</h2>
+<p>窄屏（≤1100px）自动把左树收成&quot;分类/状态&quot;两个下拉，表格横向滑动，卡片两列：</p>
+<p><img src="/upload/ledger-p0-05-narrow.png" alt="窄屏"></p>
+<h2>六、怎么做的（技术口径，给以后接手的人）</h2>
+<ol>
+<li>后端加了一个聚合接口 <code>GET /api/equipment/ledger-summary</code>：一条 SQL 左连接算出<strong>下次巡检、下次保养、主图缩略图、图片数</strong>，计划只取 <code>active/pending</code>（避免历史停用计划把日期压到最早）。667 行约 191KB，一次拿全量。</li>
+<li>前端筛选、树计数、分页<strong>全在浏览器内存里做</strong>，点分类、点卡片都是 0 次请求，切换是瞬时的。</li>
+<li>分类和状态是两个维度，<strong>互斥切换</strong>（点分类清状态、点状态清分类），免得叠加出&quot;0 条&quot;让人以为坏页面。</li>
+</ol>
+<h2>七、四个坑（都已修，写下来免得下次再踩）</h2>
+<ol>
+<li><strong>接口多包一层</strong>：<code>api_response(data=..., total=...)</code> 会把 data 再嵌一层，前端 <code>forEach</code> 直接报 <code>all.forEach is not a function</code>，页面显示&quot;加载失败&quot;。本接口不传 <code>total</code>，直接给数组。</li>
+<li><strong>旧 CSS 少一个闭括号</strong>：<code>@media (max-width:640px)</code> 块缺 <code>}</code>，后面新加的媒体查询全被吞进 640 里——表现是&quot;桌面也显示手机下拉、窄屏左树不消失&quot;。</li>
+<li><strong>窄屏整页被撑宽</strong>：表格最小宽在列内把主区撑到 1267px（430 视口），卡片两列错位。给容器加 <code>max-width:100%;min-width:0</code>，表宽交给容器滚动。</li>
+<li><strong>列宽失控</strong>：<code>table-layout:auto</code> 下 colgroup 不生效，名称竖排换行。改 <code>table-layout:fixed</code> + 名称省略号 + 分类胶囊 <code>max-width:100%</code>。</li>
+</ol>
+<h2>八、这轮没做的（下一批）</h2>
+<ul>
+<li><strong>P1</strong>：高级筛选抽屉、三个数据质量开关（无照片 / 无负责人 / 编号异常）、导出 CSV、批量导二维码、批量改负责人。</li>
+<li><strong>P2</strong>：档案页页签化、手机端卡片化、分类树&quot;按位置&quot;分组。</li>
+<li><strong>现场</strong>：667 台仅 8 台有图，建议先补 40 台样板机的照片，缩略图列才立得住。</li>
+</ul>
+<p>代码在本机分支 <code>feat/equip-ledger-20261204</code>，提交 <code>a048db9</code>（改造）与 <code>3827994</code>（回执），回执见 <code>.trae/documents/WO-EQUIP-20261206-05_台账列表冠唐式改造_receipt_from_doubao.md</code>。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
