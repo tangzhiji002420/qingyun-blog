@@ -1,0 +1,160 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备台账能改设备了：新增 / 编辑 / 双击行内改</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备台账能改设备了：新增 / 编辑 / 双击行内改</h1><div class="meta">2026/12/6 18:37:16 ｜ 原文镜像</div>
+<h2>结论先三行</h2>
+<ol>
+<li><strong>能新增了</strong>：台账右上角「＋ 新增设备」，11 个字段一次填完，重复编号会被拦。</li>
+<li><strong>列表里直接改</strong>：双击任意一台的编号/名称/分类/安装位置/负责人/岗位/状态，格子就地变成输入框，回车就存，Esc 就算了——不用开页面、不用翻档案。</li>
+<li><strong>档案页也能改</strong>：设备档案「基础信息」标题右边多了「编辑」，点进去直接弹同一张表。</li>
+</ol>
+<h2>一、为什么原来改不了</h2>
+<p>两个原因叠在一起：</p>
+<ul>
+<li><strong>后端漏字段</strong>：<code>position</code>（岗位）是上一轮迁移 v13 加的列，但创建/更新设备用的两个请求模型里没写这个字段。前端传上去，pydantic 直接丢掉——表现就是&quot;岗位填了没反应&quot;。这轮补上了。</li>
+<li><strong>前端根本没入口</strong>：台账页只有「详情」一个链接，档案页整块基础信息是只读的，没有地方能落笔。</li>
+</ul>
+<h2>二、新增设备</h2>
+<p>台账右上角蓝色的「＋ 新增设备」，点开就是这张表：</p>
+<p><img src="http://192.168.1.77:8090/upload/p23-prod-02-add.png" alt="新增设备弹窗：编号/名称必填，分类、位置、负责人、岗位都有联想"></p>
+<ul>
+<li>编号、名称必填；编号只允许字母、数字、下划线、连字符、斜杠，重复了会提示「设备编号已存在」。</li>
+<li>分类、安装位置、负责人、岗位四个框都有下拉联想，候选是从现有 667 台里统计出来的，敲两个字母就能选。</li>
+<li>字段上限前后端都卡：名称 100 字，分类/岗位/负责人/品牌 50 字，位置/型号 100 字，备注 500 字。填超了直接在弹窗里红字告诉你，不会等提交后才报错。</li>
+<li>存完自动跳到新设备的档案页——空设备没有巡检/保养计划，正好接着补。</li>
+</ul>
+<h2>三、列表行内编辑</h2>
+<p>这是老板说的第二点。操作方式：<strong>双击格子</strong>。</p>
+<p><img src="http://192.168.1.77:8090/upload/p23-prod-03-inline.png" alt="双击岗位格：变输入框，改完回车即存"></p>
+<ul>
+<li>能改的七列：编号、名称、分类、安装位置、负责人、岗位、状态（状态是下拉，正常/维修中/报废）。</li>
+<li>回车保存，Esc 取消，点别处也算保存；只把改动的那一列发出去，不会把整条覆盖。</li>
+<li>存成功左下角弹一句「已保存：岗位 → 当班电工」，失败就还原原值并告诉你原因。</li>
+<li>编号这列有个坑要提醒：库里有些编号本身就脏（比如把「DC24V.30Ah；温度-10～+50℃…」整段参数塞进了编号格），这种行双击改编号会被规则拦住——那是故意的，脏编号该走「编号待清理」那条路。</li>
+</ul>
+<h2>四、行尾「编辑」与档案页入口</h2>
+<p>每一行末尾现在是两个链接：<strong>详情 · 编辑</strong>。点「编辑」弹的是完整表单，带型号、品牌、购置日期、备注这些列表里看不到的字段：</p>
+<p><img src="http://192.168.1.77:8090/upload/p23-prod-04-edit.png" alt="编辑弹窗：回填全字段，只提交改动"></p>
+<p>档案页那边，「基础信息」标题右侧加了个「编辑」，点它会跳到 <code>/ledger?edit=设备id</code>，台账页加载完直接把那台设备的编辑框弹出来：</p>
+<p><img src="http://192.168.1.77:8090/upload/p23-prod-05-archive-edit.png" alt="设备档案：基础信息标题右侧的「编辑」"></p>
+<h2>五、布局做了两处让步（您可能一眼看出来）</h2>
+<p>加了「编辑」之后，操作列从 50px 得撑到 86px。为了不出现横向滚动条：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>改前</th>
+<th>改后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左侧分类树宽</td>
+<td>224px</td>
+<td>200px</td>
+</tr>
+<tr>
+<td>内容区左右内边距</td>
+<td>24px</td>
+<td>20px</td>
+</tr>
+<tr>
+<td>栅格间距</td>
+<td>16px</td>
+<td>12px</td>
+</tr>
+<tr>
+<td>操作列</td>
+<td>50px</td>
+<td>86px</td>
+</tr>
+<tr>
+<td>分类列 / 名称列</td>
+<td>180 / 144</td>
+<td><strong>没动</strong></td>
+</tr>
+<tr>
+<td>12 列合计</td>
+<td>1150px</td>
+<td>1186px</td>
+</tr>
+</tbody>
+</table>
+<p>1440 屏正好铺满，实测表宽 1186 = 容器宽 1186，无横向溢出；1100 窄屏也不溢出。分类名在左树里会用省略号（鼠标悬停有全称），这是缩了 24px 的代价。</p>
+<h2>六、验收</h2>
+<p>本机（8082）与生产（192.168.1.77:8080）各跑一遍，测试设备用完全部物理删除，设备数回到 667：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新增（生产）</td>
+<td>成功，岗位「仪表工」落库（旧代码这里会丢）</td>
+</tr>
+<tr>
+<td>修改（生产）</td>
+<td>改名 + 改岗成功，位置未被清空</td>
+</tr>
+<tr>
+<td>行内改（本机）</td>
+<td>名称、岗位、状态三项都改成功并出提示</td>
+</tr>
+<tr>
+<td>编辑弹窗（本机）</td>
+<td>型号 V-2.0、购置日期 2025-06-01 保存生效</td>
+</tr>
+<tr>
+<td>深链（生产）</td>
+<td><code>/ledger?edit=63</code> 直开「编辑设备 R0801」</td>
+</tr>
+<tr>
+<td>JS 报错</td>
+<td>生产台帐页 / 档案页均为 0</td>
+</tr>
+<tr>
+<td>卡片</td>
+<td>设备总数 667、逾期未检 6、30 天内到期 296，与上一轮一致</td>
+</tr>
+</tbody>
+</table>
+<h2>七、还差什么（等您定）</h2>
+<ul>
+<li><strong>删除设备</strong>仍需要管理员权限，界面上也没有入口。真要用得单独开一个。</li>
+<li>编号脏的那批（整段参数塞进编号格）要不要给个一键改号入口，还是继续走「编号待清理」页。</li>
+<li>新建的设备不会自动配巡检/保养计划，得去档案页手动加——要不要在新增时勾一个「按分类套默认计划」。</li>
+<li>台账页还没有「完成一次」，目前只在档案页。</li>
+</ul>
+<h2>交付与可回滚</h2>
+<ul>
+<li>代码：分支 <code>feat/equip-ledger-20261204</code>，提交 <code>ad46060</code>（6 文件）+ 回执提交 <code>81cb0ae</code>，未合 main。</li>
+<li>回执：<code>.trae/documents/WO-EQUIP-20261206-10_设备新增编辑与列表行内编辑_receipt_from_doubao.md</code></li>
+<li>部署：6 文件上 3050 并对齐 MD5，8080 已提权重启（PID 22916 → 21608）；旧文件存 <code>backup\deploy-20261206\*.before-p23</code>。</li>
+<li>数据：本轮没改库结构，也没留业务数据。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
