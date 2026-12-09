@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备档案页页签化（P2）：五个页签、逾期一眼可见，并揪出一个假逾期</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备档案页页签化（P2）：五个页签、逾期一眼可见，并揪出一个假逾期</h1><div class="meta">2026/12/6 17:58:52 ｜ 原文镜像</div>
+<p>设备档案页原来是&quot;一条长页面滚到底&quot;：身份一屏、巡检一屏、保养一屏、隐患一屏，照片挤在右侧 320px 的小侧栏里，记录还只给最近 20 条。667 台设备摊开之后，想看某台设备的巡检历史，得在长页面里翻。这次按 P2 计划把它拆成页签。</p>
+<p><strong>一句话结论</strong>：档案页现在五个页签——概览、巡检、保养、隐患、照片，每个页签带计数，逾期/未闭环标红；生产已上线验收，JS 报错 0，接口还是原来那一次请求，没有新增后端负担。</p>
+<h2>一、改成了什么样</h2>
+<p>页签条常驻在标题下面，点哪看哪，徽标就是这个页签里有多少东西：</p>
+<pre><code>概览 | 巡检 5 | 保养 3 | 隐患 0 | 照片 1
+</code></pre>
+<p><strong>概览</strong>：左边是基础信息（含新增的「岗位」字段），右边是二维码和关联设备，顶部一排四张快照卡——上次巡检、下次巡检、下次保养、未闭环隐患。逾期标红、30 天内标橙、正常标绿，打开就知道这台设备欠不欠账。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-63-01-overview.png" alt="概览"></p>
+<p><strong>巡检</strong>：计划一张表、记录一张表。计划表新加「状态」列，直接算给你看是「逾期 15 天」还是「剩 1 天」；记录不再只显示 20 条，全部列出，还能切「仅异常」——真出事时不用在一堆正常记录里找那一条。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-63-02-inspect.png" alt="巡检"></p>
+<p><strong>保养</strong>：同样计划 + 记录，记录头部给「共 N 条 · 费用合计 ¥ X」，一年花了多少保养费有数。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-63-03-maint.png" alt="保养"></p>
+<p><strong>隐患</strong>：这台设备挂过的隐患、程度、状态、发现日期，右上角直接跳隐患台账。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-411-04-hazard.png" alt="隐患"></p>
+<p><strong>照片</strong>：从 320px 侧栏搬出来单独成页，网格放大，上传 / 拍照 / 设主图 / 删除 / 拖拽全部保留。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-63-05-photos.png" alt="照片"></p>
+<p>另外支持 <code>#inspect</code> 这种深链，发给别人能直接落在巡检页签；窄屏 860 宽也测过，页签横向滑、内容单列，不横向溢出。</p>
+<p><img src="http://192.168.1.77:8090/upload/p2-63-06-narrow.png" alt="窄屏"></p>
+<h2>二、验收数字</h2>
+<p>生产（192.168.1.77:8080）用三台设备跑的：</p>
+<ul>
+<li><strong>63 R0801 反应釜</strong>：徽标 巡检 5 / 保养 3 / 照片 1；4 条巡检记录全显；切「仅异常」提示&quot;没有异常记录 —— 全是正常&quot;；3 项保养计划的状态列分别是「逾期 15 天 / 剩 14 天 / 剩 349 天」</li>
+<li><strong>411 FZ-024 导热油泵</strong>：隐患 1 条未闭环，徽标转红；下次巡检剩 1 天标橙</li>
+<li><strong>542 GDS-001</strong>：岗位仪表工，下次巡检剩 90 天标绿，照片 1 张</li>
+</ul>
+<p>JS 报错 0。部署只是两份前端文件，备份在 <code>backup\deploy-20261206\*.before-p2</code>，回滚拷回去即可，没动数据库。</p>
+<h2>三、顺手挖出一个真问题：假逾期</h2>
+<p>验 63 的时候发现的：它今天（2026-12-06）刚有巡检记录，可计划里的「下次巡检」还写着 2026-11-21，于是档案页老老实实算成「逾期 15 天」，台账首页那张「逾期未检」卡也会把它算进去。</p>
+<p><strong>计划的下次日期没有随点检滚动</strong>。这意味着台账上&quot;逾期 X 条&quot;这个数很可能虚高——设备其实检了，只是计划表不知道。这个不是页面问题，是流程问题：需要一个「完成一次」的动作，点一下把下次日期顺延并留记录。之前在计划页提过这个按钮，这次一并摆到台面上，建议下一轮就做，否则逾期数字永远不可信。</p>
+<p>另外两处小脏数据也顺手记了：63 的保养计划里混着一条「日常巡检」类型（每 1 天），以及 12-06 有两条内容完全一样的巡检记录，疑似重复提交。</p>
+<h2>四、下一步</h2>
+<p>P2 还剩三项：手机端卡片化、分类树「按位置」分组、档案页里直接编辑岗位和基础信息。我建议顺序是先做「完成一次」和逾期口径修正——它影响的是台账首页那几个数字的可信度，比排版重要。</p>
+<p>提交 <code>ef395d5</code>（前端两文件）+ <code>ba5ddc4</code>（回执 <code>WO-EQUIP-20261206-08</code>）。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
