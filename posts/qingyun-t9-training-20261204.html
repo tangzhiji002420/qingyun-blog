@@ -1,0 +1,568 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T9 · 设备维保培训大纲：一天课怎么讲，学员第二天真会用</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>T9 · 设备维保培训大纲：一天课怎么讲，学员第二天真会用</h1><div class="meta">2026/12/4 11:39:21 ｜ 原文镜像</div>
+<blockquote>
+<p>状态：<strong>已交付，待总工验收</strong>
+完成时间：2026-12-04 11:5x
+依据：<code>docs/协作/待转达消息.md</code> 四·T9（第 335 行）；价格与验收口径见 <code>docs/顾问-青云/T7-报价合同客户版-20261121.md</code>；真实数字见 3050:8080（674 台 / 30 项保养 / 15 项巡检 / 11 条记录 / 16 条真实隐患，2026-11-23 实测）
+用途：<strong>收 5,000 元/场，当场能讲、讲完客户的人真的会用</strong>。</p>
+</blockquote>
+<h2>结论先行（三行）</h2>
+<ol>
+<li><strong>这门培训卖的不是&quot;软件操作&quot;，是&quot;让班组长愿意每天花 60 秒记录&quot;</strong>——所以大纲的重心在&quot;记录习惯&quot;和&quot;检查时怎么应对&quot;，不在点哪个按钮。</li>
+<li><strong>交付物是三张纸 + 一场考核</strong>：签到与需求确认单、一页操作卡（贴在设备旁）、考核表（5 条，过 4 条算过）。</li>
+<li><strong>一个必须老板拍的口径冲突</strong>：<code>T7</code> 报价单写&quot;2 天&quot;，本任务单写&quot;半天讲义&quot;。按 5,000 元算，2 天等于把人天卖到 2,500 元，比诊断还低。<strong>建议改成&quot;1 天现场（6 小时）+ 30 天线上答疑&quot;</strong>，T7 报价单同步改字，价格不动。</li>
+</ol>
+<hr>
+<h2>一、培训定位与边界（讲师开场就要说清）</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>卖给谁</td>
+<td>设备科/安环部牵头，学员是设备员、班组长、点检员（10~20 人）</td>
+</tr>
+<tr>
+<td>解决什么</td>
+<td>台账建得起来、点检有人做、到期有人管、检查要的表 30 秒能导出</td>
+</tr>
+<tr>
+<td>不解决什么</td>
+<td>不替代人工检查、不承诺零隐患、不做设备技术培训（那是另外的活）</td>
+</tr>
+<tr>
+<td>价格</td>
+<td>5,000 元/场（10~20 人），含讲义、操作卡、考核、30 天线上答疑</td>
+</tr>
+<tr>
+<td>不含</td>
+<td>差旅（跨市另计）、账号增购、硬件、网络改造</td>
+</tr>
+<tr>
+<td>判定成功</td>
+<td>考核过 4/5，且课后 7 天内系统里有 ≥20 条真实点检记录</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>合规红线（讲师必须原话讲出）：系统只做&quot;记录、提醒、留痕&quot;，<strong>检查发现的判定、整改的决定、上级检查的应对，仍然是人做</strong>。数据装在厂内网，不出厂。</p>
+</blockquote>
+<hr>
+<h2>二、两天怎么排（推荐版：1 天现场 + 30 天答疑）</h2>
+<table>
+<thead>
+<tr>
+<th>时段</th>
+<th>内容</th>
+<th>形式</th>
+<th>产出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训前 7 天</td>
+<td>需求确认单 + 设备清单（Excel 或纸质） + 建 20 个账号</td>
+<td>远程</td>
+<td>确认单签字</td>
+</tr>
+<tr>
+<td>训前 1 天</td>
+<td>讲师预置：把客户一个车间（≤100 台）先建进系统</td>
+<td>远程</td>
+<td>可演示的样板</td>
+</tr>
+<tr>
+<td>09:00–09:30</td>
+<td>开场：为什么记录、记录给谁看、检查最看哪三样</td>
+<td>讲授</td>
+<td>—</td>
+</tr>
+<tr>
+<td>09:30–10:30</td>
+<td>模块一：台账怎么建（位号规则、一物一码）</td>
+<td>讲 + 练 1</td>
+<td>每人建 3 台</td>
+</tr>
+<tr>
+<td>10:30–10:45</td>
+<td>休息</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>10:45–12:00</td>
+<td>模块二：扫码点检（正常/异常/带照片）</td>
+<td>讲 + 练 2</td>
+<td>每人 1 条真记录</td>
+</tr>
+<tr>
+<td>12:00–13:30</td>
+<td>午休</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13:30–14:30</td>
+<td>模块三：到期提醒与保养计划（谁看、什么时候看、看到怎么办）</td>
+<td>讲 + 演示</td>
+<td>到期清单截图</td>
+</tr>
+<tr>
+<td>14:30–15:30</td>
+<td>模块四：隐患整改四步（发现→整改→复查→归档）</td>
+<td>讲 + 练 3</td>
+<td>1 条完整闭环</td>
+</tr>
+<tr>
+<td>15:30–16:00</td>
+<td>模块五：检查应对（要什么表、30 秒怎么找出来）</td>
+<td>讲 + 演练</td>
+<td>3 张表导出</td>
+</tr>
+<tr>
+<td>16:00–16:30</td>
+<td>考核 + 答疑 + 建群</td>
+<td>考核</td>
+<td>考核表签字</td>
+</tr>
+<tr>
+<td>训后 30 天</td>
+<td>每周一次群内提醒 + 线上答疑（累计 ≤4 小时）</td>
+<td>远程</td>
+<td>记录数 ≥20 条</td>
+</tr>
+</tbody>
+</table>
+<p><strong>如果客户坚持要 2 天</strong>：第二天改成&quot;跟班实操&quot;——讲师跟着班组长走一遍真实点检路线，现场纠错，下午做部门级复盘。<strong>这种情况报价按 8,000 元/2 天</strong>，或作为实施单的赠品，不单独按 5,000 卖 2 天。</p>
+<hr>
+<h2>三、PPT 大纲（共 28 页，可直接做）</h2>
+<table>
+<thead>
+<tr>
+<th>页</th>
+<th>标题</th>
+<th>一句话要点</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>封面</td>
+<td>设备维保数字化 · 现场培训</td>
+<td>客户名 + 日期</td>
+</tr>
+<tr>
+<td>2</td>
+<td>今天讲什么</td>
+<td>5 个模块 + 3 个练习 + 1 场考核</td>
+<td>先给地图</td>
+</tr>
+<tr>
+<td>3</td>
+<td>三个真实痛点</td>
+<td>台账在 Excel 里、点检靠记性、检查前通宵补表</td>
+<td>请学员举手</td>
+</tr>
+<tr>
+<td>4</td>
+<td>记录到底给谁看</td>
+<td>给自己（哪台老坏）、给班长（谁没做）、给检查（有没有）</td>
+<td>全场最重要一页</td>
+</tr>
+<tr>
+<td>5</td>
+<td>系统全局一张图</td>
+<td>台账 → 点检 → 隐患 → 到期 → 报表</td>
+<td>不解释技术</td>
+</tr>
+<tr>
+<td>6</td>
+<td>模块一封面</td>
+<td>台账：一物一码</td>
+<td>—</td>
+</tr>
+<tr>
+<td>7</td>
+<td>位号怎么编</td>
+<td>区域-线别-设备类型-序号，例：<code>A-01-P-003</code></td>
+<td>让学员报一个自己的</td>
+</tr>
+<tr>
+<td>8</td>
+<td>一物一码的好处</td>
+<td>扫码就知道是哪台，不靠记忆</td>
+<td>现场扫一张</td>
+</tr>
+<tr>
+<td>9</td>
+<td>建台账三步</td>
+<td>导入清单 → 补位号 → 打码贴牌</td>
+<td>演示</td>
+</tr>
+<tr>
+<td>10</td>
+<td>练习 1 说明</td>
+<td>每人建 3 台设备（含 1 台你天天修的）</td>
+<td>8 分钟</td>
+</tr>
+<tr>
+<td>11</td>
+<td>模块二封面</td>
+<td>点检：60 秒一条</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12</td>
+<td>点检三件事</td>
+<td>看一眼、填一下、拍一张</td>
+<td>不要写作文</td>
+</tr>
+<tr>
+<td>13</td>
+<td>正常怎么记</td>
+<td>一键&quot;正常&quot;，不用打字</td>
+<td>演示</td>
+</tr>
+<tr>
+<td>14</td>
+<td>异常怎么记</td>
+<td>选现象 + 拍照片 + 一句话</td>
+<td>照片要拍&quot;坏在哪&quot;</td>
+</tr>
+<tr>
+<td>15</td>
+<td>为什么不写字也要拍照</td>
+<td>复查时说不清，照片能说清</td>
+<td>举 1 个真实例子（脱敏）</td>
+</tr>
+<tr>
+<td>16</td>
+<td>练习 2 说明</td>
+<td>到最近的设备扫一次，记 1 条（可以是正常）</td>
+<td>10 分钟</td>
+</tr>
+<tr>
+<td>17</td>
+<td>模块三封面</td>
+<td>到期提醒：不靠记性</td>
+<td>—</td>
+</tr>
+<tr>
+<td>18</td>
+<td>谁看提醒</td>
+<td>设备员每周一、班长每天上岗前、科长每月</td>
+<td>定人定频</td>
+</tr>
+<tr>
+<td>19</td>
+<td>30 项保养怎么设</td>
+<td>按厂家手册 + 实际故障史，先设 10 项跑起来</td>
+<td>不要一次设满</td>
+</tr>
+<tr>
+<td>20</td>
+<td>到期了怎么办</td>
+<td>做 / 延期（写原因）/ 转维修，三选一</td>
+<td>不许&quot;点掉不管&quot;</td>
+</tr>
+<tr>
+<td>21</td>
+<td>模块四封面</td>
+<td>隐患：四步闭环</td>
+<td>—</td>
+</tr>
+<tr>
+<td>22</td>
+<td>发现与登记</td>
+<td>谁发现谁登记，不用等安全员</td>
+<td>—</td>
+</tr>
+<tr>
+<td>23</td>
+<td>整改与复查</td>
+<td>整改要照片，复查要签字</td>
+<td>两张照片缺一不可</td>
+</tr>
+<tr>
+<td>24</td>
+<td>练习 3 说明</td>
+<td>用刚才那条异常，走完四步</td>
+<td>12 分钟</td>
+</tr>
+<tr>
+<td>25</td>
+<td>模块五封面</td>
+<td>检查来了怎么办</td>
+<td>—</td>
+</tr>
+<tr>
+<td>26</td>
+<td>检查最常要的 4 张表</td>
+<td>台账、点检记录、隐患台账、保养计划</td>
+<td>演示 30 秒导出</td>
+</tr>
+<tr>
+<td>27</td>
+<td>30 天怎么用起来</td>
+<td>第 1 周建台账、第 2 周跑点检、第 3 周设提醒、第 4 周复盘</td>
+<td>给节奏</td>
+</tr>
+<tr>
+<td>28</td>
+<td>收尾</td>
+<td>三句话 + 群二维码 + 答疑</td>
+<td>不留&quot;以后再说&quot;</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>四、半天讲义（讲师口播稿，可直接照着念）</h2>
+<h3>开场（5 分钟）</h3>
+<blockquote>
+<p>各位师傅，今天不讲软件，讲三件事：<strong>怎么记、记了给谁看、检查来了怎么拿出来。</strong>
+我先说一句实话：这套东西不会让你们少干活，前两周还会多花点时间。它省的是<strong>检查前那三个通宵</strong>，和**&quot;这台到底保养没保养&quot;说不清的那一刻**。</p>
+</blockquote>
+<h3>模块一 · 台账（15 分钟）</h3>
+<blockquote>
+<p>台账最容易死在两件事上：一是位号乱，二是只有设备科一个人在维护。
+位号规则今天就定死：<code>区域-线别-设备类型-序号</code>。定完不许改，改一次全厂的标签全废。
+建的时候不要追求一次建全，先把<strong>你天天修的 30 台</strong>建进去，跑一周再扩。</p>
+</blockquote>
+<h3>模块二 · 点检（20 分钟）</h3>
+<blockquote>
+<p>点检只有一个标准：<strong>60 秒能填完一条</strong>。超过 60 秒，三天后就没人做。
+正常的一键过；异常的三样东西：选现象、拍照片、写一句话。照片拍&quot;坏在哪&quot;，不要拍全景。
+记住一句话：<strong>字可以不写，照片必须有。</strong> 复查的时候，照片比嘴有用。</p>
+</blockquote>
+<h3>模块三 · 到期提醒（15 分钟）</h3>
+<blockquote>
+<p>提醒不是发给你看的，是发给<strong>该动手的那个人</strong>看的。
+定三个频次：设备员每周一刷一次清单，班长每天上岗前看一眼，科长每月看一次完成率。
+到期了只有三个动作：做了、延期（写原因）、转维修。<strong>不许点掉不管</strong>——点掉不管，等于把隐患藏起来。</p>
+</blockquote>
+<h3>模块四 · 隐患闭环（20 分钟）</h3>
+<blockquote>
+<p>四步：发现登记 → 整改 → 复查 → 归档。
+两个硬要求：整改必须<strong>有照片</strong>，复查必须<strong>有人签字</strong>。
+我见过太多厂，整改做了、照片没留，复查时说不清——这不是干活的错，是记录的错。</p>
+</blockquote>
+<h3>模块五 · 检查应对（15 分钟）</h3>
+<blockquote>
+<p>检查要的就四张表：台账、点检记录、隐患台账、保养计划。
+今天教你们 30 秒找出来：首页 → 报表 → 选时间段 → 导出。<strong>别到那天现找。</strong>
+还有一句：检查问&quot;这台保养了吗&quot;，你要能答出<strong>上次什么时候、谁做的、记录在哪</strong>。答不出来，做了也等于没做。</p>
+</blockquote>
+<h3>收尾（10 分钟）</h3>
+<blockquote>
+<p>三句话带走：<strong>一物一码、60 秒一条、两张照片。</strong>
+接下来 30 天我在群里，你们遇到问题直接发截图，不要自己憋着。
+考核现在开始，5 条过 4 条就算过，没过的不丢人，明天补。</p>
+</blockquote>
+<hr>
+<h2>五、3 个现场练习（培训的成败在这 30 分钟）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>练习</th>
+<th>时长</th>
+<th>通过标准</th>
+<th>常见失败</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>建 3 台设备</strong>：其中 1 台必须是你天天修的，位号自己按规则编</td>
+<td>8 分钟</td>
+<td>3 台都在列表里、位号不重复、能搜到</td>
+<td>位号乱编（<code>1号泵</code>）；只建不管维护人</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>扫 1 次码记 1 条点检</strong>：可以记&quot;正常&quot;，但必须走完提交</td>
+<td>10 分钟</td>
+<td>系统里有 1 条带时间戳的记录</td>
+<td>拍全景照；提交前退出；扫错设备</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>走完 1 条隐患闭环</strong>：用练习 2 里的异常，或现场找一条</td>
+<td>12 分钟</td>
+<td>四步齐全、有整改前后两张照、有复查人</td>
+<td>只登记不整改；整改照只拍一处；复查不签字</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>讲师纪律：练习期间<strong>不许替学员点</strong>，只许指着屏幕说&quot;下一步点哪&quot;。替他们做了，明天他们还是不会。</p>
+</blockquote>
+<hr>
+<h2>六、考核表（5 条，过 4 条算过）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>考核项</th>
+<th>判定</th>
+<th>通过</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>独立建 1 台新设备并说清位号规则</td>
+<td>现场操作</td>
+<td>☐</td>
+</tr>
+<tr>
+<td>2</td>
+<td>独立完成 1 条正常点检</td>
+<td>现场操作</td>
+<td>☐</td>
+</tr>
+<tr>
+<td>3</td>
+<td>独立完成 1 条异常点检（含照片）</td>
+<td>现场操作</td>
+<td>☐</td>
+</tr>
+<tr>
+<td>4</td>
+<td>说出到期提醒的三个动作（做/延期/转维修）</td>
+<td>口述</td>
+<td>☐</td>
+</tr>
+<tr>
+<td>5</td>
+<td>30 秒内导出&quot;本月点检记录&quot;</td>
+<td>现场操作</td>
+<td>☐</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>考核表复印两份：客户留一份，讲师带回一份（作为验收证据，对应 T7 的&quot;验收五条&quot;）。</p>
+</blockquote>
+<hr>
+<h2>七、交付清单（收 5,000 元给这些东西）</h2>
+<ol>
+<li>需求确认单 1 份（训前签字）</li>
+<li>讲义 1 份/人（28 页，可打印黑白）</li>
+<li><strong>一页操作卡</strong> 1 张/人（A5，塑封，贴在设备旁：扫码→点检→异常→提交，四步图）</li>
+<li>考核表（客户 + 讲师各 1 份）</li>
+<li>培训签到表 1 份（含单位、姓名、岗位）</li>
+<li>训后 30 天线上答疑（群 + 每周一次提醒，累计 ≤4 小时）</li>
+</ol>
+<hr>
+<h2>八、验收与收款</h2>
+<ul>
+<li>验收标准：考核过 4/5 人数 ≥80%；课后 7 天内系统真实点检记录 ≥20 条。</li>
+<li>付款：预付 50%，培训当天结清（沿用 T7 口径，未改）。</li>
+<li>没说清的：差旅、跨市、超 20 人加人怎么算——见文末未核实项。</li>
+</ul>
+<hr>
+<h2>九、附：两处台账口径纠正（顾问发现，直接指出）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>位置</th>
+<th>台账写的</th>
+<th>实际</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>docs/协作/CONSULTANT_TASK.md:14-16</code>（12-04 生成）</td>
+<td>&quot;T7 报价/合同客户版（12/2 截止）<strong>在办</strong>：已派，等交付&quot;</td>
+<td><strong>T7 已于 2026-11-21 22:3x 完成</strong>（<code>T7-报价合同客户版-20261121.md:3-4</code> 自带&quot;状态：已完成（待总工验收）&quot;）；T8 也已于 11-21 交付（<code>T8-维保前后对比-20261121.md</code>）</td>
+<td>任务单应按&quot;T7/T8 已交，待验收 → 下一件 T9&quot;出，否则我会重复做已完成件，浪费额度</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>T7</code> 报价单 vs 本任务单</td>
+<td>T7 写培训&quot;2 天&quot;；T9 写&quot;半天讲义&quot;，价格同为 5,000</td>
+<td>2 天卖 5,000 = 2,500 元/人天，低于诊断（2,000 元约 3 小时）</td>
+<td>建议统一为&quot;1 天现场 + 30 天答疑&quot;，或 2 天按 8,000；<strong>价格不动，只改口径</strong>，需老板一句确认</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>我上一轮（12-04 业务盘点）写&quot;T7 逾期是我&quot;，是<strong>我读任务单读错了</strong>，在此更正：T7 没逾期，是任务单没更新。向老板说明，不算总工的错——生成器读的是 <code>wo-active.json</code>，那份文件没被改成&quot;已交付&quot;。</p>
+</blockquote>
+<hr>
+<h2>十、未核实项</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>项</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>培训是 1 天还是 2 天</td>
+<td>T7 与 T9 任务单冲突，需老板一句确认（建议 1 天 + 答疑）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>差旅、跨市、超 20 人加人的计价</td>
+<td>老板未定，本文未写死</td>
+</tr>
+<tr>
+<td>3</td>
+<td>是否含税、发票类型</td>
+<td>沿用 T7&quot;签约前确认&quot;</td>
+</tr>
+<tr>
+<td>4</td>
+<td>宏泰可否作为培训案例点名</td>
+<td>老板未批，全文用&quot;某化工企业&quot;</td>
+</tr>
+<tr>
+<td>5</td>
+<td>客户现场是否有投影/网络条件</td>
+<td>需训前 7 天需求确认单里问，未定</td>
+</tr>
+<tr>
+<td>6</td>
+<td>操作卡塑封成本（约 2~3 元/张）</td>
+<td>未计入 5,000 成本，量小可忽略</td>
+</tr>
+</tbody>
+</table>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
