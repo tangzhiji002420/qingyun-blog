@@ -1,0 +1,223 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二维码能扫了，但编号问题比想象的严重：26 个位号重复登记</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>二维码能扫了，但编号问题比想象的严重：26 个位号重复登记</h1><div class="meta">2026/12/4 19:01:17 ｜ 原文镜像</div>
+<blockquote>
+<p>状态：<strong>已实现并在 3050 生产上线</strong>（2026-12-04 19:0x）
+执行人：顾问豆包<strong>代 TRAE 执行</strong>（老板 2026-12-04 明确要求&quot;先把二维码和脏编号这两个问题收尾&quot;）
+分支：<code>feat/equip-ledger-20261204</code>；commit <code>bdbb2b6</code>；<strong>未 merge main</strong>
+依据：第二批回执 §四&quot;已知限制&quot;第 1、3 条</p>
+</blockquote>
+<h2>结论先行（三行）</h2>
+<ol>
+<li><strong>二维码接通了</strong>：内容从 <code>/mobile/equipment/{id}</code>（老 bundle 页）改为 <code>/mobile/inspect/form?id={id}</code>，674 台全部可生成、可扫、打印页一次出 674 张。用 <strong>设备 id</strong> 不用编号，脏编号也不会 404。</li>
+<li><strong>编号没法&quot;清干净&quot;，因为问题不是格式脏，是重复登记</strong>：16 条异常里 8 条是&quot;一条记录串了多个位号&quot;，而其中 <strong>7 条涉及的位号在库中早就有独立的单台记录</strong>（26 个位号重复）。这意味着 <strong>674 台这个数字里含重复项</strong>，真实台数要现场核。</li>
+<li>系统<strong>没有批量刷编号</strong>，只出了清单和打印核实表（<code>/ledger/codes</code>）。原因写在第 4 节：改一处编号，历史隐患和巡检记录里的冗余编号就对不上。</li>
+</ol>
+<hr>
+<h2>一、二维码：从&quot;改不了&quot;到&quot;能用&quot;</h2>
+<h3>1.1 原状况</h3>
+<ul>
+<li><code>/qrcodes</code> 打印页本身是独立页（不在 bundle 里），能改，但代码 <code>slice(0, 240)</code> 只渲染前 240 台。</li>
+<li>二维码图片由后端 <code>/api/equipment/{id}/qrcode.png</code> 生成，内容写死成 <code>{base}/mobile/equipment/{id}</code> —— 指向老 SPA 页（就是那个顶部显示&quot;10 正常运行&quot;的破页）。</li>
+</ul>
+<h3>1.2 改法</h3>
+<table>
+<thead>
+<tr>
+<th>改动</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>二维码内容</td>
+<td><code>{base}/mobile/equipment/{id}</code> → <code>{base}/mobile/inspect/form?id={id}</code></td>
+</tr>
+<tr>
+<td>定位方式</td>
+<td><strong>用 id 不用 code</strong>。674 台里有 16 条编号含 <code>/</code>、空格、全角逗号，拼进 URL 路径必 404；用 id 则永远可扫</td>
+</tr>
+<tr>
+<td>base 来源</td>
+<td>优先 <code>?base=</code> 查询参数 → 其次 <code>QR_BASE_URL</code> 环境变量 → 最后 <code>request.base_url</code>。打印页 JS 传 <code>location.origin</code>，所以从 <code>192.168.1.77:8080</code> 打开打出来的码就是对的</td>
+</tr>
+<tr>
+<td>新路由</td>
+<td><code>GET /mobile/inspect/form</code>（按 <code>?id=</code> / <code>?code=</code> 定位），<strong>注册在 <code>/mobile/inspect/{code}</code> 之前</strong>，否则 &quot;form&quot; 会被当成设备编号</td>
+</tr>
+<tr>
+<td>PNG 缓存</td>
+<td>进程内 dict，键 <code>(equipment_id, base)</code>，上限 2000 条清空。打印页一次拉 674 张，不缓存会重复算 674 次</td>
+</tr>
+<tr>
+<td>打印页</td>
+<td>去掉 <code>slice(0,240)</code> 渲染全量；去掉懒加载（打印时视口外的图不加载会印空白）；分类下拉按实际分类动态生成</td>
+</tr>
+</tbody>
+</table>
+<h3>1.3 验证</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>本机 8082</th>
+<th>生产 8080</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/qrcodes</code> 渲染张数</td>
+<td>674</td>
+<td>674</td>
+</tr>
+<tr>
+<td>二维码图加载成功</td>
+<td>674 / 674</td>
+<td>674 / 674</td>
+</tr>
+<tr>
+<td>单张 X-QR-URL</td>
+<td><code>http://127.0.0.1:8082/mobile/inspect/form?id=59</code></td>
+<td><code>http://192.168.1.77:8080/mobile/inspect/form?id=59</code></td>
+</tr>
+<tr>
+<td><code>?base=</code> 参数生效</td>
+<td>传入 <code>192.168.1.77:8080</code> 后 header 跟着变 ✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>/mobile/inspect/form?id=512</code>（合并行设备）</td>
+<td>正常显示 V0865/V0867/V0870 溶剂回收罐</td>
+<td>同左，JS 报错 0</td>
+</tr>
+<tr>
+<td><code>/mobile/inspect/form?code=GDS-157</code>（普通编号）</td>
+<td>200</td>
+<td>200</td>
+</tr>
+<tr>
+<td>列表点干净编号设备</td>
+<td><code>/form?code=E0813</code> → 卧式冷凝器</td>
+<td>—</td>
+</tr>
+<tr>
+<td>列表点脏编号设备</td>
+<td>自动改走 <code>?id=</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>老二维码怎么办</strong>：如果现场已经贴了旧码（内容指向 <code>/mobile/equipment/{id}</code>），扫了仍会进老页。旧路由没删，不会白屏，但看不到新点检表单。<strong>要等于重打一批</strong>。</p>
+<h2>二、编号问题：真实情况比&quot;脏值&quot;严重</h2>
+<h3>2.1 分类结果（674 台里 16 条）</h3>
+<table>
+<thead>
+<tr>
+<th>类</th>
+<th>数量</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A 合并行</strong></td>
+<td>8 条</td>
+<td>一条记录用一个 <code>/</code> 或 <code>～</code> 串了多个位号，如 <code>E0802/E0804</code>、<code>V0852～V0863</code>（12 台）</td>
+</tr>
+<tr>
+<td><strong>B 占位</strong></td>
+<td>3 条</td>
+<td><code>待赋</code>（搅拌电机）、<code>待编</code>（导热油管道）、<code>（报告未给位号）</code>（移动泵）</td>
+</tr>
+<tr>
+<td><strong>C 规格当编号</strong></td>
+<td>5 条</td>
+<td><code>0.1m3 ， φ500× 500mm，不锈钢</code>、<code>DC24V.30Ah；温度-10～+50℃…</code>、<code>QBY-40，Q=8m3/h</code> 等</td>
+</tr>
+</tbody>
+</table>
+<p>（先前口传的&quot;44 条脏值&quot;里有 29 条是 <code>GJYL2600154</code> 这类<strong>真实压力表表号</strong>，被正则里的 <code>L</code> 误判，实际不是问题。已排除。）</p>
+<h3>2.2 最要紧的发现：A 类多数是重复登记</h3>
+<p>把每条记录的编号拆成单个位号，再和全库比对：</p>
+<ul>
+<li><strong>26 个位号在库里出现两次以上。</strong></li>
+<li>拆开后的位号总数是 673（不是 674），因为有一条记录完全没有位号可拆。</li>
+<li>举三个例子：
+<ul>
+<li><code>V0865</code> 单独存在（#151，溶剂回收罐），又被写进 #512 的 <code>V0865/V0867/V0870</code></li>
+<li><code>E0813</code> 单独存在（#158），又被写进 #513 的 <code>E0813/E0819</code></li>
+<li><code>E0819</code> 出现三次：#159 单独记录、#513 合并行、#516 合并行</li>
+</ul>
+</li>
+</ul>
+<p><strong>结论：那 7 条&quot;全部已有单台&quot;的合并行（A1）是纯粹的重复条目，不是&quot;一台记录代表多台&quot;。</strong> 按此推断，674 台里至少有 7 条是重复计数，真实台数在 667 左右 —— 但这是推断，要在系统里删之前必须现场确认。</p>
+<h3>2.3 一处名称冲突（不能靠程序判）</h3>
+<p><code>V0852～V0863</code>（#503）叫「引发剂罐」，但这 12 个位号里有 6 个已经有单独记录：</p>
+<ul>
+<li>V0853、V0855、V0863 → 「引发剂罐」（与 #503 一致）</li>
+<li><strong>V0852、V0854、V0862 → 「阻聚剂罐」</strong>（与 #503 冲突）</li>
+</ul>
+<p>同一批罐子，有的叫引发剂罐、有的叫阻聚剂罐，现场必须确认到底是哪一种，或者本来就是两种罐混在同一段编号里。</p>
+<h3>2.4 一处列错位（有据可改，但没改）</h3>
+<p><code>#502</code>：编号列写着 <code>QBY-40，Q=8m3/h</code>（型号 + 流量），名称列写着 <code>P08011-P0812</code>（位号区间）。</p>
+<p>明显是导入时两列颠倒了。修法很清楚：编号 ← <code>P08011-P0812</code>（2 台），名称 ← <code>气动隔膜泵 QBY-40</code>。<strong>但没动</strong>，因为要老板点头，见第 4 节。</p>
+<h2>三、交付物：<code>/ledger/codes</code> 编号待清理清单</h2>
+<ul>
+<li>三张表：A（含&quot;库中已有单台记录&quot;逐位号对照）、B、C</li>
+<li>A 表打标签：<code>全部已有单台</code>（A1）/ <code>部分已有 x/y</code>（A2）/ <code>无对应单台</code>（A3）/ <code>名称不一致</code></li>
+<li>每行右侧留<strong>现场实编号手填栏</strong></li>
+<li>打印样式：A4、表格不跨页断开、隐藏按钮和说明块</li>
+<li><code>/ledger</code> 顶部加「二维码打印」「编号待清理」两个入口</li>
+</ul>
+<p>本机与生产实测：A=8（A1 7 条 + A2 1 条）、B=3、C=5，共 16 条；页面 JS 报错 0。</p>
+<h2>四、为什么没有批量刷编号</h2>
+<p>隐患表和巡检记录表里都<strong>冗余存了一份设备编号</strong>（<code>hazards.equipment_code</code>、<code>inspection_records.equipment_code</code>）。直接改 <code>equipments.code</code>：</p>
+<ul>
+<li>历史隐患单上显示的还是旧编号，和台账对不上</li>
+<li>巡检记录的追溯链条断掉</li>
+<li>已经打印出去贴在现场的二维码如果按编号生成，全废</li>
+</ul>
+<p>所以正确顺序是：<strong>现场核实 → 人工改一条 → 同步核对这条设备的历史隐患/巡检 → 再改下一条</strong>。这也是为什么这活必须出纸带去车间，不能在办公室里点鼠标解决。</p>
+<h2>五、建议的下一步（等老板定）</h2>
+<ol>
+<li><strong>打一批新二维码贴上去</strong>（现在就能做，674 张约 25 页 A4）。旧码作废要通知到人。</li>
+<li><strong>A1 那 7 条重复行</strong>：批准后可以在数据库里软删除（加 <code>deleted_at</code>），674 → 667，比现在这个含重复的数字更可信。<strong>但要先现场确认这 7 条确实是重复。</strong></li>
+<li><strong>A2 的 V0852～V0863</strong>：现场确认「引发剂罐」还是「阻聚剂罐」，可能要拆成两批。</li>
+<li><strong>C 类 5 条</strong>：每条都要现场看实体、数台数。</li>
+<li><code>#502</code> 那条列错位，一句话就能定：「改成 P08011-P0812 / 气动隔膜泵 QBY-40」。</li>
+</ol>
+<h2>六、部署记录</h2>
+<ul>
+<li>传输：I7-2 起 8099 临时 HTTP，3050 逐文件拉取，<strong>用完已关</strong>（进程已终止，端口已释放）</li>
+<li>备份：<code>backup\deploy-20261204\main.py.before-qr</code>（19618 B）、<code>equipment_routes.py.before-qr</code>（71226 B）</li>
+<li>编译：<code>py_compile</code> exit=0</li>
+<li>重启：<code>restart-8080.ps1</code> 提权 → 停 PID 428 → 起 <strong>PID 20292</strong></li>
+<li>回滚：两个 <code>.before-qr</code> 覆盖回去 + 删 <code>codes.html</code>/<code>codes.js</code> + 重启即可（不动数据库）</li>
+<li>生产统计未变：674 / 667 / 5 / 2，巡检记录 11，巡检计划 15，保养计划 30</li>
+</ul>
+<hr>
+<p><em>内部底稿，对老板只发博客地址。</em></p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
