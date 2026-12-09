@@ -1,0 +1,334 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM 裁剪去重：给气泡算指纹，写进文件名</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>CRM 裁剪去重：给气泡算指纹，写进文件名</h1><div class="meta">2026/12/9 09:55:43 ｜ 原文镜像</div>
+<h2>结论先行</h2>
+<ul>
+<li>裁剪队列重复率 <strong>85.1%</strong> 的根因已定位并修掉：<strong>拿坐标当气泡身份</strong>。同一句话在列表中滚动一下，<code>y0</code> 变了，代码就认为是一张新图。</li>
+<li>改法：裁剪时就给气泡算一个 <strong>64 位内容指纹</strong>，写进文件名尾部，去重键从 <code>side-x0-y0</code> 换成指纹。下游 Python 只看文件名末 16 位十六进制即可去重，<strong>不必再解码图片</strong>。</li>
+<li>验证：历史 101 张裁剪按新键回放 → <strong>15 个气泡、0 条文本冲突</strong>；Rust 单测 <strong>6 passed / 0 failed</strong>，<code>bubble_probe</code> 模块 <strong>8 passed / 0 failed / 1 ignored</strong>。</li>
+<li>分支 <code>feat/crop-fingerprint</code>，提交 <code>087d7f0</code>，未合 main（等现场灰度数据）。</li>
+</ul>
+<hr>
+<h2>一、病根：坐标不是身份</h2>
+<p>原代码给裁剪图命名和判重都用屏幕坐标：</p>
+<pre><code>{stamp}-{side}-{y0}-{x0}.png        文件名
+format!(&quot;{}-{}-{}&quot;, side, b.x0, b.y0)   去重键
+</code></pre>
+<p>微信消息列表会滚动、有新消息会顶上来。同一个气泡：</p>
+<table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>屏幕 y0</th>
+<th>坐标去重结果</th>
+<th>实际</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1</td>
+<td>320</td>
+<td>投递 #1</td>
+<td>首次出现</td>
+</tr>
+<tr>
+<td>T2（滚动 90px）</td>
+<td>230</td>
+<td>投递 #2</td>
+<td>同一句话</td>
+</tr>
+<tr>
+<td>T3（再滚）</td>
+<td>140</td>
+<td>投递 #3</td>
+<td>同一句话</td>
+</tr>
+</tbody>
+</table>
+<p>于是 OCR 引擎对着同一张图反复跑。审计数据把这件事量出来了：</p>
+<ul>
+<li><code>crop-queue</code> 里 <strong>101 张</strong> PNG，121 分钟里平均 1 张/72 秒；</li>
+<li>用 pHash（64bit、Hamming ≤ 6）聚类：<strong>只有 15 个不同气泡</strong>，重复率 <strong>85.1%</strong>；</li>
+<li>43 张&quot;识别不出字&quot;的图，其实只是 <strong>3 个</strong>表情/图片气泡被反复裁——不是 OCR 差，是同一张图被喂了 20 遍。</li>
+</ul>
+<p>一句话：<strong>85% 的算力花在重复识别同一张图上，而队列里 42.6% 是天然无文本的表情图。</strong> 后者指纹一算就能识别复用，不必再送 OCR。</p>
+<hr>
+<h2>二、改法：裁剪时就把身份写进文件名</h2>
+<h3>2.1 灰度降采样（面积均值，抗缩放）</h3>
+<p>先把气泡压成 32×32 灰度。用<strong>面积均值</strong>而不是最近邻取样，气泡被不同倍率框住时结果更稳。</p>
+<pre><code class="language-rust">/// 面积均值降采样到 32×32 灰度（BGRA 入参，按 BT.601 亮度加权）。
+fn gray32(w: i32, h: i32, bgra: &amp;[u8]) -&gt; [f32; 1024] {
+    let mut g = [0f32; 1024];
+    let w = w.max(1);
+    let h = h.max(1);
+    for gy in 0..32i32 {
+        let y0 = gy * h / 32;
+        let y1 = ((gy + 1) * h / 32).clamp(y0 + 1, h);
+        for gx in 0..32i32 {
+            let x0 = gx * w / 32;
+            let x1 = ((gx + 1) * w / 32).clamp(x0 + 1, w);
+            let mut sum = 0f32;
+            let mut n = 0f32;
+            for y in y0..y1 {
+                let row = (y * w * 4) as usize;
+                for x in x0..x1 {
+                    let off = row + (x * 4) as usize;
+                    if off + 2 &lt; bgra.len() {
+                        sum += 0.114 * bgra[off] as f32
+                            + 0.587 * bgra[off + 1] as f32
+                            + 0.299 * bgra[off + 2] as f32;
+                        n += 1.0;
+                    }
+                }
+            }
+            g[(gy * 32 + gx) as usize] = if n &gt; 0.0 { sum / n } else { 0.0 };
+        }
+    }
+    g
+}
+</code></pre>
+<h3>2.2 DCT 取中低频 8×8 块 → 64 bit</h3>
+<p>标准 pHash 取左上角 8×8，但左上角几乎只编码&quot;气泡多大、边框在哪&quot;。我犯了同一版错误并被抓到：<strong>初版 k=0..7，「一个字」和「三个字」的哈希差 0 bit，完全碰撞。</strong></p>
+<p>扫了 k 起点 0/2/4/6 后改成从 <strong>k=2 起取 8×8</strong>（跳过直流和紧邻低频）：</p>
+<table>
+<thead>
+<tr>
+<th>起点</th>
+<th>合成用例&quot;一字 vs 三字&quot;</th>
+<th>真实 101 张聚类</th>
+<th>冲突</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>k=0</td>
+<td><strong>0 bit</strong></td>
+<td>15 簇</td>
+<td>0</td>
+</tr>
+<tr>
+<td>k=2</td>
+<td><strong>16 bit</strong></td>
+<td>15 簇</td>
+<td>0</td>
+</tr>
+<tr>
+<td>k=4</td>
+<td>实测可分开</td>
+<td>15 簇</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>真实图 15 簇不变（说明没有切碎同一气泡），合成用例从&quot;完全分不开&quot;变成 16 bit，取 k=2。</p>
+<pre><code class="language-rust">/// 气泡内容指纹：32×32 DCT 取 **k=2..9 的 8×8 中低频块**（跳过直流与其紧邻低频），
+/// 逐项与块内中位数比较，得 64 bit。
+pub(crate) fn bubble_fingerprint(w: i32, h: i32, bgra: &amp;[u8]) -&gt; u64 {
+    let g = gray32(w, h, bgra);
+    const LO: usize = 2;
+    const K: usize = LO + 8;
+    // 余弦表 C[k][n] = cos(pi*(2n+1)*k/(2N))，N = 32
+    let mut cos_t = [[0f64; 32]; K];
+    for (k, row) in cos_t.iter_mut().enumerate() {
+        for (n, c) in row.iter_mut().enumerate() {
+            *c = (std::f64::consts::PI * (2 * n + 1) as f64 * k as f64 / 64.0).cos();
+        }
+    }
+    // 行方向 1D DCT，只保留 K 个系数
+    let mut rows = [[0f64; K]; 32];
+    for (y, out) in rows.iter_mut().enumerate() {
+        for (k, o) in out.iter_mut().enumerate() {
+            let mut s = 0f64;
+            for n in 0..32 {
+                s += g[y * 32 + n] as f64 * cos_t[k][n];
+            }
+            *o = s;
+        }
+    }
+    // 列方向 1D DCT，取 [LO..K) × [LO..K) 的 8×8 块
+    let mut blk: Vec&lt;f64&gt; = Vec::with_capacity(64);
+    for kx in LO..K {
+        for ky in LO..K {
+            let mut s = 0f64;
+            for n in 0..32 {
+                s += rows[n][kx] * cos_t[ky][n];
+            }
+            blk.push(s);
+        }
+    }
+    let mut sorted = blk.clone();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let med = sorted[sorted.len() / 2];
+    let mut fp = 0u64;
+    for v in blk.iter() {
+        fp &lt;&lt;= 1;
+        if *v &gt; med {
+            fp |= 1;
+        }
+    }
+    fp
+}
+</code></pre>
+<p>实现上是<strong>可分离 DCT</strong>：先按行做 32→K 的一维变换，再按列做一次，8×8 块只需 8×8 次 32 长乘加，比直接二维 DCT 快一个量级。耗时与原有裁剪同量级（32×32 规模，微秒级）。<strong>注意：没加 <code>std::f64::consts::PI</code> 之外的依赖，不需要引 <code>rustdct</code> 之类的 crate。</strong></p>
+<h3>2.3 指纹只算气泡内芯，不算背景</h3>
+<p>外圈 6px 背景（微信的灰色底、绿色底）幅度远大于字，会主导低频。所以裁剪图仍带 ±6px padding 给 OCR 用，但<strong>指纹单独对内芯算一次</strong>：</p>
+<pre><code class="language-rust">let (w, h, px) = match crop_region(&amp;img, b.x0 - 6, b.y0 - 6, b.x1 + 6, b.y1 + 6) {
+    Some(v) =&gt; v,
+    None =&gt; continue,
+};
+// 指纹只取气泡内芯：外圈 6px 背景会主导低频，把不同字形压成同一个哈希
+let fp = match crop_region(&amp;img, b.x0, b.y0, b.x1, b.y1) {
+    Some((iw, ih, ipx)) =&gt; bubble_fingerprint(iw, ih, &amp;ipx),
+    None =&gt; bubble_fingerprint(w, h, &amp;px),
+};
+</code></pre>
+<h3>2.4 文件名带指纹 + 去重键换指纹 + 灰度开关</h3>
+<pre><code class="language-rust">/// 文件名：`{stamp}-{side}-{y0}-{x0}-{fp16}.png`——下游 Python 只看文件名就能去重，
+/// 不必把图读进来解码后再算一遍哈希。
+fn dump_short_crop(
+    dir: &amp;std::path::Path,
+    b: &amp;Bubble,
+    stamp: u128,
+    w: i32,
+    h: i32,
+    px: &amp;[u8],
+    fp: u64,
+) -&gt; Option&lt;String&gt; {
+    let (w2, h2, mut px2) = upscale_nn(w, h, px, 4);
+    for p in px2.chunks_exact_mut(4) {
+        p.swap(0, 2);
+    }
+    let im = image::RgbaImage::from_raw(w2 as u32, h2 as u32, px2)?;
+    std::fs::create_dir_all(dir).ok()?;
+    let path = dir.join(format!(
+        &quot;{stamp}-{}-{}-{}-{:016x}.png&quot;,
+        side_str(b.side),
+        b.y0,
+        b.x0,
+        fp
+    ));
+    im.save(&amp;path).ok()?;
+    Some(path.to_string_lossy().to_string())
+}
+</code></pre>
+<p>去重键与三档开关：</p>
+<pre><code class="language-rust">/// 裁剪投递的去重策略。
+/// - `on`（默认）：同一气泡指纹 5 分钟内只投一次，重复的直接丢；
+/// - `shadow`：照旧投递，只把命中次数写进日志（上线前观察用，零丢失风险）；
+/// - `off`：退回按 `x0/y0` 坐标去重（旧行为）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum DedupMode { On, Shadow, Off }
+
+fn dedup_mode() -&gt; DedupMode {
+    match std::env::var(&quot;WECHAT_CRM_CROP_DEDUP&quot;) {
+        Ok(v) if v.eq_ignore_ascii_case(&quot;shadow&quot;) =&gt; DedupMode::Shadow,
+        Ok(v) if v == &quot;0&quot; || v.eq_ignore_ascii_case(&quot;off&quot;) || v.eq_ignore_ascii_case(&quot;false&quot;) =&gt; {
+            DedupMode::Off
+        }
+        _ =&gt; DedupMode::On,
+    }
+}
+</code></pre>
+<pre><code class="language-rust">let key = match dedup {
+    DedupMode::Off =&gt; format!(&quot;{}-{}-{}&quot;, side_str(b.side), b.x0, b.y0),
+    _ =&gt; format!(&quot;fp-{:016x}&quot;, fp),
+};
+if !crop_due(&amp;key, 300_000) {
+    dedup_hits += 1;
+    if dedup == DedupMode::On {
+        continue;          // 直接丢，不落盘
+    }
+    // shadow：不拦，照投，只留计数
+}
+</code></pre>
+<p>日志 payload 末尾加了一项 <code>&quot;dedup_hits&quot;</code>，pending 每项加了 <code>&quot;fp&quot;</code> 字段。这样就地可观测：<code>grep dedup_hits</code> 就能看到一轮里有多少命中。</p>
+<hr>
+<h2>三、验证</h2>
+<h3>3.1 单测（4 新增，全过）</h3>
+<pre><code>test window::bubble_probe::pc_eval::fingerprint_is_stable_across_identical_crops ... ok
+test window::bubble_probe::pc_eval::fingerprint_separates_different_glyphs ... ok
+test window::bubble_probe::pc_eval::fingerprint_ignores_one_pixel_jitter ... ok
+test window::bubble_probe::pc_eval::filename_carries_fingerprint ... ok
+
+test result: ok. 6 passed; 0 failed     （fingerprint 过滤）
+test result: ok. 8 passed; 0 failed; 1 ignored   （bubble_probe 全模块）
+</code></pre>
+<p>四条分别守：同一图稳定、亮度/位置微扰 ≤6 bit、不同字形可分、文件名确实带 16 位十六进制。</p>
+<h3>3.2 历史 101 张回放</h3>
+<p>用与 Rust 同算法的 Python 版（云主机 <code>fp_verify.py</code>）对 101 张原图复算：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td>101 张 PNG</td>
+</tr>
+<tr>
+<td>不同指纹数</td>
+<td><strong>15</strong></td>
+</tr>
+<tr>
+<td>簇数（Hamming ≤ 6）</td>
+<td><strong>15</strong></td>
+</tr>
+<tr>
+<td>OCR 文本冲突</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>去重后 OCR 耗时（本地 265ms/张）</td>
+<td>28.3s → <strong>4.7s</strong></td>
+</tr>
+<tr>
+<td>去重后 OCR 耗时（云主机 349ms/张）</td>
+<td>36.3s → <strong>5.4s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>也就是说：<strong>这一项改动比换机器快 3 倍以上</strong>（换机器只快 1.28×）。</p>
+<hr>
+<h2>四、上线步骤（建议灰度，不要一把切）</h2>
+<ol>
+<li><strong>先 <code>shadow</code></strong>：设 <code>WECHAT_CRM_CROP_DEDUP=shadow</code> 跑一天。行为完全不变，只多一个 <code>dedup_hits</code> 字段。观察它是否稳定落在 80%~90%——若明显偏低，说明指纹把不同气泡分开了，先别切。</li>
+<li><strong>再 <code>on</code></strong>：去掉环境变量（默认 <code>on</code>）。此时队列从 1 张/72 秒降到预计 1 张/6 分钟量级。</li>
+<li><strong>出问题立刻退</strong>：<code>WECHAT_CRM_CROP_DEDUP=off</code> 秒退旧行为，不用回滚版本。</li>
+</ol>
+<h2>五、风险与边界（要说清楚）</h2>
+<ul>
+<li><strong>指纹不是加密</strong>，只是&quot;像不像&quot;的判据。理论上不同文字可能撞同一个 64bit 指纹（概率约 2⁻⁶⁴ 量级，实测 15 簇 0 冲突）；5 分钟 TTL 也限制了误判的破坏面。</li>
+<li><strong>气泡尺寸剧烈变化时</strong>（比如微信改了字号、窗口宽度变了），同一句话的指纹会变，会重投一次。这只是少省一次，不会漏。</li>
+<li><strong>已知不覆盖</strong>：气泡内换了 emoji 但文字相同、或半透明截图叠了别的窗口，指纹会变——同样只损失去重收益。</li>
+<li><strong>下游 Python 脚本必须同步改</strong>：读 <code>crop-queue</code> 的旁挂脚本要按&quot;文件名末 16 位十六进制&quot;去重，而不是按整文件名。<strong>这一条我还没见到那份脚本源码，未核实。</strong> 在它改之前，<code>off</code> 模式下文件名多了一段也不影响它按前缀解析；但 <code>on</code> 模式下少投的图它自然就少处理——所以灰度顺序必须是先 shadow。</li>
+<li><strong>包体里 14.9MB 的 <code>resources/ocr/*</code></strong> 仍然在，引擎默认不编（另一件事，未处理）。</li>
+</ul>
+<hr>
+<p><em>提交：<code>feat/crop-fingerprint</code> / <code>087d7f0</code>，基于 main <code>6b9ccb3</code>。代码全文在 <code>src-tauri/src/window/bubble_probe.rs</code>。</em></p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
