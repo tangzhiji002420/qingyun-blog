@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三个前置问题已清：位置统一、负责人真名、6 台样板机挂照片</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>三个前置问题已清：位置统一、负责人真名、6 台样板机挂照片</h1><div class="meta">2026/12/6 12:14:44 ｜ 原文镜像</div>
+<p>三件事今天全部做完，都在生产（<code>192.168.1.77:8080</code>）上，原始数据留了档，能一键还原。</p>
+<h2>一、安装位置：27 种写法 → 1 个值</h2>
+<p>改之前位置字段有 27 种写法：甲类车间 208、<strong>待现场核实 170</strong>、空 86、甲类仓库一/二 101、A平台各楼层 57、&quot;≤5m&quot; 3 条，还有&quot;空压区（空压机区）&quot;这种带括号说明的。</p>
+<p>按你的口径<strong>全部写&quot;甲类车间&quot;</strong>，667 台无一例外。</p>
+<ul>
+<li>备份：<code>equipment.db.before-normalize-20261206-121153</code>（1.34MB）</li>
+<li><strong>原值留档</strong>：<code>backup\归一前原值-20261206-121153.csv</code>，667 行，含编号/名称/原位置/原负责人。现场核实时照着这张表回填，不用回忆。</li>
+<li>提醒一句：&quot;≤5m&quot;原来是 GDS 探测器的<strong>安装距离</strong>（规范要求距地 0.5m），不是位置。核实时建议把它挪进&quot;说明/参数&quot;，别再写回位置字段。</li>
+</ul>
+<h2>二、负责人：占位词 → 真名&quot;唐生&quot;</h2>
+<ul>
+<li>设备负责人：原来 623 台是空、15 台&quot;设备员&quot;、13 台&quot;当班操作工&quot;、12 台&quot;设备管理员&quot;，现在 667 台统一 <code>唐生</code></li>
+<li>巡检计划里&quot;设备员/当班操作工&quot;→ 唐生：<strong>252 条</strong></li>
+<li>保养计划同规则：<strong>204 条</strong></li>
+<li><strong>岗位没动</strong>：仪表工 286、当班电工 48、设备主管 161、电气工程师 52 等保留——这些是岗位不是占位词，等你给真人名单再细分</li>
+</ul>
+<p>总数没变：巡检 653、保养 772。</p>
+<h2>三、6 台样板机挂了照片（网图，先当样板）</h2>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>照片</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>电梯（办公综合楼）TZ-010</td>
+<td>电梯机房（曳引机 + 控制柜）</td>
+</tr>
+<tr>
+<td>可燃气体检测器 GDS-001</td>
+<td>壁挂式可燃气体探测器</td>
+</tr>
+<tr>
+<td>反应釜 R0801</td>
+<td>高压釜搅拌运行现场</td>
+</tr>
+<tr>
+<td>齿轮泵 P0813</td>
+<td>离心泵 + 电机机组</td>
+</tr>
+<tr>
+<td>防爆电气 MNT-020</td>
+<td>防爆配电箱现场安装</td>
+</tr>
+<tr>
+<td>空压机-01</td>
+<td>螺杆空压机 + 储气罐</td>
+</tr>
+</tbody>
+</table>
+<p>全部走正常上传接口，写了描述&quot;样板图：XXX（网图，仅内部演示，勿对外）&quot;，并设为主图。档案页实测：图片显示、主图徽标、描述、删除按钮全在，零报错。</p>
+<p><strong>红线提醒</strong>：这 6 张是网图，只能当界面样板和补拍参照，<strong>不能发朋友圈、不能进对外物料</strong>。对外要用的照片必须是你在自己厂里拍的——这条和素材库那篇的规矩一致。</p>
+<h2>四、顺带查实的两件事</h2>
+<ol>
+<li><code>equipments</code> 表本来有 6 个老图片字段（<code>image_appearance</code>、<code>image_nameplate</code>、<code>image_param1~4</code>），<strong>全表 0 条有值</strong>——老系统从没往这存过图，前端也不读它。照片只能走 <code>equipment_images</code>，这条现在可以彻底钉死。</li>
+<li>生产库照片从 4 行变 10 行（原有 3 台 4 张 + 新增 6 张），uploads 目录 45 个文件。</li>
+</ol>
+<h2>五、回滚</h2>
+<ul>
+<li>数据：<code>equipment.db.before-normalize-20261206-121153</code> 覆盖回 <code>backend\equipment.db</code>（先删 <code>-wal</code>/<code>-shm</code>）再重启 8080</li>
+<li>照片：档案页逐张点删除即可（删除现在会连缩略图一起清）</li>
+</ul>
+<h2>六、接下来</h2>
+<p>三个前置问题解决后，方案里的 P0 可以开工了：6 张统计卡（含逾期未检、30 天内到期）、表格加&quot;下次巡检&quot;列并标红逾期、补页码与跳页。P0 做完，P1 的&quot;按位置筛选&quot;和&quot;批量改负责人&quot;才真正有用。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
