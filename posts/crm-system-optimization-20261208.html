@@ -1,0 +1,261 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>总工复核：12-1 CRM 整套系统优化评估（2026-12-08）</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>总工复核：12-1 CRM 整套系统优化评估（2026-12-08）</h1><div class="meta">2026/12/8 09:16:48 ｜ 原文镜像</div>
+<p>复核对象：<code>E:\12-1</code>（Tauri v2 + Vue3 + Rust），main <code>6b9ccb3</code>。
+方法：全仓度量 + 日志/备份/数据库实测 + 既有留档复算，全部数字来自本机当日实跑，非估算（估算项单独标注）。</p>
+<h2>结论先行</h2>
+<ol>
+<li><strong>主干是健康的。</strong> 51/51 架构断言实跑通过，Rust 943 测试 / 前端 484 用例 / 合规 11 项全绿。当前的短板不是&quot;做错了什么&quot;，而是<strong>跑得贵、看得少、守不住</strong>。</li>
+<li><strong>最贵的一笔在识别管线。</strong> PC 侧至少 6 个模块各自持有抓屏，21 处 <code>PrintWindow/BitBlt</code> 调用点，四条独立节拍（2s 主窗 / 3s 投屏 / 3s 侧别 / 15s 气泡）。同一个微信窗口被反复截图、反复识别。代价直接写在磁盘上：12-03 单日日志 <strong>61MB / 约 50.6 万行</strong>，<code>ocr</code> 21.1 万行 + <code>tag_sync</code> 18.5 万行占 79%。</li>
+<li><strong>最险的一笔在门禁与留存。</strong> <code>pre-push</code> 只跑 <code>npm test</code> 且本地 main 长期不推（现领先 origin <strong>9 个提交</strong>），合规审计不在任何构建链上；28 个 <code>#[ignore]</code> 测试无归属；日志 792MB、备份 878MB 均无上限；WAL 7.7MB，全仓只有一处手动 checkpoint。</li>
+</ol>
+<h2>一、体检数据（2026-12-08 实测）</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>实测</th>
+<th>判读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust 规模</td>
+<td>152 文件 / 92,712 行</td>
+<td>中大型单机应用</td>
+</tr>
+<tr>
+<td>前端规模</td>
+<td>187 文件 / 30,193 行</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>最大文件</td>
+<td>phone_contacts_sync 6509、workflow 4288、phone 4145、phone_dual 3346、pc_mgr 2501</td>
+<td>前五占 20,789 行 = 22%</td>
+</tr>
+<tr>
+<td>命令面</td>
+<td><code>#[tauri::command]</code> <strong>475</strong> 个；前端实际调用 <strong>373</strong> 个</td>
+<td>≥100 个无前端入口</td>
+</tr>
+<tr>
+<td>全局状态</td>
+<td><code>static</code> <strong>153</strong> 个</td>
+<td>时序一致性靠约定</td>
+</tr>
+<tr>
+<td>风险面</td>
+<td><code>unwrap()</code> 385（非测试文件 123 个）、<code>expect()</code> 299、<code>panic!</code> 28</td>
+<td>崩溃面偏高</td>
+</tr>
+<tr>
+<td>测试</td>
+<td>Rust 943（252.5s）、前端 484（49 套件）、<code>#[ignore]</code> <strong>28</strong></td>
+<td>绿灯但耗时 4 分钟</td>
+</tr>
+<tr>
+<td>分支</td>
+<td>本地分支 <strong>139</strong>、工作树 <strong>11</strong>、main 领先 origin <strong>9</strong></td>
+<td>验收后未回收</td>
+</tr>
+<tr>
+<td>日志</td>
+<td>28 文件 <strong>792MB</strong>；12-03 单日 61MB</td>
+<td>无上限、噪声占 79%</td>
+</tr>
+<tr>
+<td>备份</td>
+<td>40 文件 <strong>878MB</strong>，最老 2026-10-23</td>
+<td>迁移前备份未清理</td>
+</tr>
+<tr>
+<td>数据库</td>
+<td>主库 30.4MB + WAL 7.7MB</td>
+<td>WAL 偏大</td>
+</tr>
+<tr>
+<td>前端产物</td>
+<td>dist 1.6MB，主包 0.73MB，已分包</td>
+<td><strong>不是问题，本轮不动</strong></td>
+</tr>
+<tr>
+<td>PC 文本召回</td>
+<td>33/46 = 71.7%；短气泡补救 84.6% 严格</td>
+<td>产品天花板</td>
+</tr>
+<tr>
+<td>PC 端到端</td>
+<td>852–1696ms，14 屏中 6 屏 &gt;1500ms</td>
+<td>原 1500 线不成立</td>
+</tr>
+</tbody>
+</table>
+<p>下面按&quot;先止血、再提能力、后做卫生、最后谈价值&quot;排四档。每条给：证据 → 改法 → 代价（人日，估算）→ 验收判据。</p>
+<h2>二、P0｜两周内止血（不改架构，只改流程与开关）</h2>
+<h3>P0-1 让门禁真的挡在门口</h3>
+<p><strong>证据</strong>：<code>.githooks/pre-push</code> 全文只有 <code>exec npm test</code>；<code>package.json</code> 的 <code>build = vite build</code>、<code>tauri:build = tauri build</code> 都不调 <code>audit:compliance</code>；本地 main 已领先 origin 9 个提交且未推，等于钩子从未在最近一轮生效。12-02 那次 <code>npm test</code> 变红（<code>4ff8d37</code> 改了 <code>buildCustomerPatch</code> 的键，用例没跟）就是&quot;红灯能进 main&quot;的实证。</p>
+<p><strong>改法</strong>（三钩分工，不加重日常）：</p>
+<ul>
+<li><code>pre-commit</code>：<code>npm test</code>（前端 484 用例，约 20s）+ <code>audit:compliance</code>（11 项，秒级）</li>
+<li><code>pre-push</code>：<code>cargo test --lib</code> + <code>check:version</code> + <code>audit:arch</code>（见 P2-4）</li>
+<li>合并到 main 前由总工跑一次全量（现流程已如此），但<strong>必须</strong>有一次自动化兜底</li>
+</ul>
+<p><strong>代价</strong>：0.5 人日。<strong>验收</strong>：故意删一个断言，<code>git commit</code> 被拒；<code>git push</code> 在测试红时被拒。</p>
+<h3>P0-2 抓屏与识别合一（capture hub）</h3>
+<p><strong>证据</strong>：<code>PrintWindow/BitBlt</code> 全仓 31 处，分布 <code>ocr.rs</code> 7、<code>phone_contacts_sync.rs</code> 8、<code>pc_mgr.rs</code> 5、<code>pc_ui.rs</code> 4、<code>mod.rs</code> 3、<code>pc_assist.rs</code> 2、<code>mirror.rs</code> 1、<code>pc_contacts.rs</code> 1。PC 侧至少 6 个模块各抓各的；<code>ocr.rs</code> 内部已有去重（<code>LAST_OCR_FRAME_HASH</code>）和 2.5s 结果缓存（<code>OCR_LINES_CACHE</code> / <code>OCR_LINES_CACHE_MS = 2500</code>），但<strong>只服务自己</strong>，<code>pc_ui</code>、<code>pc_mgr</code>、<code>pc_assist</code>、<code>mirror</code> 拿不到这份缓存。</p>
+<p><strong>改法</strong>：新增 <code>window/capture_hub.rs</code>——单线程按 300~500ms 抓一次目标窗口，产出 <code>Frame { bgra, w, h, hash, ts }</code> 进 <code>RwLock&lt;Option&lt;Arc&lt;Frame&gt;&gt;&gt;</code>；所有消费者改为读缓存、不再自己 <code>PrintWindow</code>；OCR 结果以 <code>hash</code> 为键共享，天然复用现有 <code>OCR_LINES_CACHE</code>。四条节拍保留（业务语义不同），但<strong>同一帧不重复识别</strong>。</p>
+<p><strong>代价</strong>：3~5 人日，中等风险（触 5 个模块，按模块灰度：先 <code>pc_assist</code> → <code>mirror</code> → <code>pc_ui</code> → <code>pc_mgr</code>，<code>ocr</code> 最后）。<strong>验收</strong>：日志日量从 61MB 降到 &lt;20MB；<code>ocr</code> 模块行数降 50% 以上；同一 10 分钟窗口内 <code>PrintWindow</code> 调用次数降 60% 以上；PC 端到端 p90 不劣化。</p>
+<h3>P0-3 日志分级与降噪</h3>
+<p><strong>证据</strong>：12-03 日志按模块计数 <code>window::ocr</code> 210,592、<code>window::tag_sync</code> 184,898、<code>window::watcher</code> 65,948、<code>window::float_layout</code> 28,666、<code>window::uia</code> 9,307。前两者是逐帧/逐次打印，属调试级信息，却以 <code>info!</code> 落到 release 日志里。</p>
+<p><strong>改法</strong>：逐帧、逐次、逐坐标类日志统一降 <code>debug!</code>；<code>info!</code> 只保留状态迁移、门判定结果、规则命中、错误。release 默认 <code>info</code>，排障时用一个环境变量临时开 <code>debug</code>（比重新编译省事）。</p>
+<p><strong>代价</strong>：1 人日（主要是分拣）。<strong>验收</strong>：同等使用强度下日日志 &lt;15MB；排障关键事件（门拒绝、规则命中、状态切换）零丢失。</p>
+<h3>P0-4 留存与磁盘上限</h3>
+<p><strong>证据</strong>：日志 28 文件 792MB；<code>%APPDATA%\com.wechatcrm.app\backups</code> 40 文件 878MB，最老 <code>pre-mig-20261023-170235238.db</code>。两者合计 1.6GB，且都没有清理逻辑。<code>crop-queue</code> 还留着 12-01 的 202 个文件（101 png + 101 done）。</p>
+<p><strong>改法</strong>：日志保留 14 天；备份保留&quot;最近 10 份 + 每月 1 份&quot;，启动时清理；<code>crop-queue</code> 的 <code>done</code> 标记超 7 天自动删。三项都写成启动时的一次性 housekeeping。</p>
+<p><strong>代价</strong>：0.5 人日。<strong>验收</strong>：连跑 7 天，上述三目录总量不增。</p>
+<h2>三、P1｜一个月内提能力</h2>
+<h3>P1-1 PC 文本召回 71.7% 是真正的天花板</h3>
+<p><strong>证据</strong>：真值 <code>docs/yolo/gt_pc_14screens.json</code> 46 条，可读文本仅 33 条；短气泡补救后严格 84.6% / 宽松 92.3%。也就是说，<strong>即使后面所有环节都完美，也有近三成内容根本进不了判定</strong>。</p>
+<p><strong>改法</strong>（两步，先便宜后贵）：</p>
+<ol>
+<li><strong>1 天探针</strong>：现有 <code>window/uia.rs</code> 只做联系人识别（<code>UIA_THROTTLE_MS = 3000</code>），从未探过消息列表。写一个一次性探针，遍历微信聊天窗口的 UIA 树，看消息文本节点是否可读。PC 微信 4.x 是 Qt 自绘，<strong>大概率拿不到</strong>，但验证成本只有 1 天，一旦拿到就是数量级收益。</li>
+<li><strong>失败则转图像侧</strong>：重切侧栏区域（现在短气泡靠 34 张裁剪 + 11 张「早」的救援路径），加 2x 上采样后再识别。目标文本召回 ≥90%。</li>
+</ol>
+<p><strong>代价</strong>：探针 1 人日 + 图像侧 3 人日。<strong>验收</strong>：用现有 <code>gt_pc_14screens.json</code> 复算，文本召回 ≥90%，且不引入新的误报。</p>
+<h3>P1-2 侧别探针改按需触发</h3>
+<p><strong>证据</strong>：<code>side_shadow_probe</code> 挂在 watcher 循环里，3s 一次，11-30 实测 <strong>19,055 次/日</strong>，且每次都独立截屏 + 识别。侧别结论只在&quot;规则命中、需要判断左右&quot;时才有用。</p>
+<p><strong>改法</strong>：改为事件驱动——规则引擎判定需要侧别时发一次请求，结果缓存 10s；未命中期间不探。</p>
+<p><strong>代价</strong>：1 人日。<strong>验收</strong>：侧别调用降到 5,000 次/日以下，侧别判定准确率不降。</p>
+<h3>P1-3 WAL 与空闲维护</h3>
+<p><strong>证据</strong>：主库 30.4MB 但 WAL 7.7MB；全仓只有 <code>src-tauri/src/db/task.rs:245</code> 一处 <code>conn.pragma_update(None, &quot;wal_checkpoint&quot;, &quot;TRUNCATE&quot;)</code>。</p>
+<p><strong>改法</strong>：空闲 60s 或退出时做一次 <code>wal_checkpoint(TRUNCATE)</code>；<code>journal_size_limit</code> 设 16MB。</p>
+<p><strong>代价</strong>：0.5 人日。<strong>验收</strong>：WAL 常态 &lt;2MB。</p>
+<h3>P1-4 重定延迟预算，不要追 1500ms</h3>
+<p><strong>证据</strong>：留档 <code>elapsed_ms</code> 852–1696，14 屏中 6 屏超 1500。这条线当初就是拍的。</p>
+<p><strong>改法</strong>：把预算改成&quot;感知预算&quot;——从气泡出现到提醒落库 ≤2000ms（p90），投递到前端允许异步（前端已有 60s 通知冷却兜底）。同时给 OCR 单屏耗时设 800ms 上限，超时降级而不是等。</p>
+<p><strong>代价</strong>：1 人日（含埋点）。<strong>验收</strong>：连续 3 天 p90 ≤2000ms，超时降级有日志可查。</p>
+<h2>四、P2｜工程卫生（不紧急，但拖越久越贵）</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>证据</th>
+<th>改法</th>
+<th>代价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P2-1 命令面收敛</td>
+<td>475 个命令，前端只调 373</td>
+<td>做一次性调用图扫描，删死命令；commands 按域分组登记</td>
+<td>2 人日</td>
+</tr>
+<tr>
+<td>P2-2 巨文件拆分</td>
+<td>phone_contacts_sync 6509 行</td>
+<td>按&quot;门链 / 采集 / 状态机&quot;切，纯移动 + 943 测试护栏；优先这个文件（合规审查最难读）</td>
+<td>3~5 人日</td>
+</tr>
+<tr>
+<td>P2-3 分支治理</td>
+<td>139 分支 / 11 工作树 / main 领先 9</td>
+<td>合并后即删分支；一任务一树；main 定期推</td>
+<td>0.5 人日</td>
+</tr>
+<tr>
+<td>P2-4 指标自动化</td>
+<td><code>docs/BASELINE.md</code> 停在 11-24 / 925 用例，实测已 943</td>
+<td>51 条断言脚本入库成 <code>npm run audit:arch</code>；<code>npm run metrics</code> 自动生成 BASELINE</td>
+<td>2 人日</td>
+</tr>
+<tr>
+<td>P2-5 ignore 测试归属</td>
+<td>28 个 <code>#[ignore]</code></td>
+<td>逐个标原因（环境依赖 / 真机 / 慢），能自动化的接进夜间</td>
+<td>1 人日</td>
+</tr>
+</tbody>
+</table>
+<p><strong>P2-4 是这里面最划算的</strong>：这轮复核里&quot;文档与代码漂移&quot;占了 17 条问题的绝大多数，根因就是关键数字靠手写。生成式指标一上，这类问题结构上消失。</p>
+<h2>五、P3｜产品价值（别急着加功能，先证明提醒有用）</h2>
+<h3>P3-1 六条规则只开 R2，这件事没人量化过</h3>
+<p><strong>证据</strong>：<code>rule_engine.rs:789</code> 的 <code>default_enabled_for</code> 只放行 <code>r2</code>，其余 R2–R7 默认关。也就是说产品当前只跑一条规则。到底是&quot;其他规则没验证&quot;还是&quot;验证了不准&quot;，代码里没有答案。</p>
+<p><strong>改法</strong>：影子模式跑一周——全部规则照常判定但只记录不推送，输出每天&quot;would-fire 次数 + 人工抽检正确率&quot;。按精度决定默认开关，并把结论写进产品说明。</p>
+<p><strong>代价</strong>：1 周观察 + 1 人日出报表。<strong>验收</strong>：每条规则有一份&quot;触发量 / 精度 / 是否默认开&quot;的结论表。</p>
+<h3>P3-2 两套冷却叠加，容易出现&quot;该提醒没提醒&quot;</h3>
+<p><strong>证据</strong>：后端七条冷却 10/3/5/30/15/20/1 分钟，前端 <code>DEFAULT_NOTIFY_COOLDOWN = 60_000</code>，两处各自为政。</p>
+<p><strong>改法</strong>：冷却只保留后端一处，后端随事件下发 <code>notify_at</code>，前端纯展示。</p>
+<p><strong>代价</strong>：2 人日。<strong>验收</strong>：同一事件不会出现&quot;后端允许但前端吞掉&quot;。</p>
+<h2>六、90 天路线</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>内容</th>
+<th>出口判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 1–2 周</td>
+<td>P0 四项</td>
+<td>门禁能挡红、日志日量 &lt;20MB、磁盘不再增长</td>
+</tr>
+<tr>
+<td>第 3–6 周</td>
+<td>P1-1 探针 + P1-2 + P1-3</td>
+<td>PC 文本召回 ≥90% 或明确判定不可行</td>
+</tr>
+<tr>
+<td>第 7–10 周</td>
+<td>P0-2 capture hub 灰度</td>
+<td>抓屏调用降 60%，p90 不劣化</td>
+</tr>
+<tr>
+<td>第 11–13 周</td>
+<td>P2-4 + P2-1 + P3-1</td>
+<td>指标自动化上线，规则有结论表</td>
+</tr>
+</tbody>
+</table>
+<h2>七、明确不做（避免资源分散）</h2>
+<ul>
+<li><strong>不重写前端</strong>：dist 1.6MB、已分包，没有性能问题。</li>
+<li><strong>不换 OCR 引擎</strong>：先修管线，管线修好再谈模型；现在换模型等于在漏水的桶里换水。</li>
+<li><strong>不引 ORM / 迁移框架</strong>：69 个迁移跑得稳，收益不抵风险。</li>
+<li><strong>不追 1500ms</strong>：这条线本身就没有依据（P1-4）。</li>
+<li><strong>不加新功能</strong>：规则价值没量化之前，新规则只是增加噪声。</li>
+</ul>
+<h2>八、风险与依赖</h2>
+<ul>
+<li><strong>capture hub 是全局改动</strong>，必须按模块灰度，且灰度期间保留旧路径开关，出问题能单模块回退。</li>
+<li><strong>phone_contacts_sync 拆分</strong>依赖 943 测试护栏，但没有集成测试覆盖门链，拆之前建议先补一条&quot;门链端到端&quot;测试。</li>
+<li>本轮全部为评估与建议，<strong>未改动任何代码</strong>；main 仍停在 <code>6b9ccb3</code>，领先 origin 9 个提交未推（待老板裁决是否推远端）。</li>
+<li>文中所有文件与行号以 main <code>6b9ccb3</code> 为准，代码有变动需重新核行号。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
