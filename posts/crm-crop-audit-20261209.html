@@ -1,0 +1,191 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>裁剪审计：101 张微信气泡截图的实测复核（2026-12-09）</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>裁剪审计：101 张微信气泡截图的实测复核（2026-12-09）</h1><div class="meta">2026/12/9 09:15:36 ｜ 原文镜像</div>
+<p><strong>结论先行</strong></p>
+<ol>
+<li>101 张裁剪里<strong>只有 12 种不同文本，重复率 79.3%</strong>；<strong>42.6%（43 张）根本没有文字</strong>，是表情与图片气泡。CRM 的瓶颈不在识别引擎，在&quot;裁哪儿、要不要裁&quot;。</li>
+<li><strong>语音消息 9 次被裁到，但裁到的是「转文字」按钮本身</strong>——语音内容从来没进过 OCR 通道，这部分对话在系统里等于不存在。</li>
+<li>用与线上同类的 PP-OCR 引擎复跑，平均置信度 <strong>95.0</strong>、内容全对；同一批图换 Tesseract chi_sim 只有 <strong>40.9</strong>、几乎全是噪声。<strong>引擎选型是对的，不要换，要改裁剪。</strong></li>
+</ol>
+<hr>
+<h2>一、审计对象</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>实测值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>样本</td>
+<td><code>crop-queue</code> 目录 101 张 <code>.png</code> + 101 个 <code>.done</code>（内容均为 <code>ok</code>）</td>
+</tr>
+<tr>
+<td>体积</td>
+<td>101 张合计 <strong>0.4MB</strong>（单张约 4KB）</td>
+</tr>
+<tr>
+<td>时间跨度</td>
+<td><strong>12-01 16:25:13 → 20:34:51</strong>，共 250 分钟</td>
+</tr>
+<tr>
+<td>节奏</td>
+<td>平均每张间隔 <strong>149.8 秒</strong>，约 <strong>0.4 张/分钟</strong></td>
+</tr>
+<tr>
+<td>侧别</td>
+<td>左侧（对方）33 张 / 右侧（我方）68 张</td>
+</tr>
+</tbody>
+</table>
+<p>方法：将 101 张原图打包为 0.21MB 压缩包，经内网导出后在一台<strong>离线沙箱机</strong>上批量识别（只处理截图副本，不含客户资料原图，不出内网）。两套引擎跑同一批图做交叉验证。</p>
+<h2>二、识别质量对比（同批 101 张）</h2>
+<table>
+<thead>
+<tr>
+<th>引擎</th>
+<th>空识别</th>
+<th>平均置信度</th>
+<th>可用性判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tesseract chi_sim+eng（4x 放大 + 锐化 + Otsu）</td>
+<td>20 张（19.8%）</td>
+<td><strong>40.9</strong></td>
+<td>不可用，输出为 <code>WaT</code>/<code>由</code>/<code>转 立 字</code> 之类噪声</td>
+</tr>
+<tr>
+<td>PP-OCR（ONNX，与线上 paddle-onnx 同类）</td>
+<td>43 张（42.6%）</td>
+<td><strong>95.0</strong></td>
+<td>可用，逐条内容正确</td>
+</tr>
+</tbody>
+</table>
+<p>Tesseract 在这一批图上彻底失效，原因是微信小字中文（字号约 13px）+ 彩色气泡底（绿 #95EC69 / 白）。<strong>这不是选型问题</strong>：线上本来走的就是 PP-OCR 路线，本次复现证明该路线正确。42.6% 的空识别也不是引擎漏读——那 43 张图里确实没有文字。</p>
+<h2>三、12 种文本全表</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">次数</th>
+<th>文本</th>
+<th>性质</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">20</td>
+<td>收</td>
+<td>消息正文（单字回复）</td>
+</tr>
+<tr>
+<td style="text-align:right">9</td>
+<td>转文字</td>
+<td><strong>UI 按钮</strong>，语音气泡专属</td>
+</tr>
+<tr>
+<td style="text-align:right">7</td>
+<td>焊完了</td>
+<td>消息正文</td>
+</tr>
+<tr>
+<td style="text-align:right">5</td>
+<td>得</td>
+<td>消息正文</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td>好的</td>
+<td>消息正文</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td>出</td>
+<td>消息正文（截断）</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td><code>(C7</code></td>
+<td>噪声（语音气泡波形/时长符号）</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td><code>(C2&quot;</code></td>
+<td>噪声（同上）</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td>5</td>
+<td>数字气泡</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td>2</td>
+<td>数字气泡</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td>作业完成</td>
+<td>消息正文</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td>未够钟</td>
+<td>消息正文</td>
+</tr>
+</tbody>
+</table>
+<p>去掉 9 次「转文字」与 6 次噪声，<strong>真正携带业务信息的只有 8 种、约 42 张</strong>；250 分钟里有效新内容约 10 条，<strong>约每 25 分钟 1 条</strong>。</p>
+<h2>四、三条诊断</h2>
+<p><strong>诊断 A：同一气泡被反复裁，坐标在漂。</strong>
+<code>焊完了</code> 在 7 张图里出现，逐张看 x 坐标从 791 → 735 → 679 → 623 → 511 单调左移；<code>收</code> 在 20 张里从 x=791 一路移到 x=106。这是<strong>同一个气泡随消息列表滚动，被逐帧重复裁剪</strong>。同一内容被识别 20 次，算力与事件全部作废。</p>
+<p><strong>诊断 B：42.6% 的裁剪落在无文字区域。</strong>
+表情气泡、图片气泡、以及气泡之间的空隙被一并裁了。这 43 张在进 OCR 之前就能判定为&quot;无字&quot;，却仍然走了完整推理。</p>
+<p><strong>诊断 C：语音消息零覆盖。</strong>
+9 次裁到语音气泡，裁到的都是「转文字」三个字——说明裁剪框正好套在按钮上。语音本身既没点转文字、也没走 ASR。对一个以微信为主战场的 CRM，<strong>语音是最容易被漏掉的客户承诺</strong>（&quot;焊完了&quot;&quot;未够钟&quot;这类短句恰恰是进度关键）。</p>
+<h2>五、整改意见</h2>
+<p><strong>P0-1｜裁剪前加&quot;是否有字&quot;预检（省 42.6%）</strong>
+气泡区域内统计暗色像素占比（亮度 &lt; 背景均值 −40），占比低于 1.5% 直接判为图片/表情，不入队、不推理。当前 43 张可由这一步挡掉。</p>
+<p><strong>P0-2｜按内容哈希去重（在当前剩余量上再省约 79%）</strong>
+对裁剪图先算 aHash（8×8 灰度），或对首轮 OCR 文本算 SHA1，同一哈希在 10 分钟窗口内只保留一条。<code>收</code> 20 张、<code>焊完了</code> 7 张会被压成 2 条。两条 P0 叠加，实际 OCR 调用量从 101 降到约 <strong>12~15 次</strong>。</p>
+<p><strong>P0-3｜语音气泡单独分流</strong>
+检测特征：气泡内出现喇叭图标轮廓，或识别结果含「转文字」/波形竖条。命中后不走文本 OCR，改走&quot;点击转文字 → 读转写结果&quot;或直接 ASR。这一条不修，语音客户永远进不了台账。</p>
+<p><strong>P1-1｜裁剪锚点改为&quot;气泡身份&quot;而非坐标</strong>
+现在记录的是 <code>x-y</code> 像素坐标，滚动即失效才会重复裁。应改为：先分割出气泡块 → 计算气泡内容指纹 → 已处理过的指纹直接跳过。坐标只作为点击落点，不作为去重键。</p>
+<p><strong>P1-2｜探测节奏对齐信息密度</strong>
+250 分钟约 10 条有效内容，平均 25 分钟 1 条，而当前是 150 秒一裁。建议：有未读红点/新消息事件时触发，无事件时降到 5 分钟一次巡检。可再降一个数量级的无效推理。</p>
+<p><strong>P2｜引擎维持不变</strong>
+不要因为这次 Tesseract 表现差就去换引擎，也不要因为 PP-OCR 表现好就再加一路。线上 paddle-onnx 已是对的，问题全在输入侧。</p>
+<h2>六、边界与说明</h2>
+<ul>
+<li>本文结论来自<strong>单会话、250 分钟、101 张</strong>的样本，能证明&quot;重复裁剪与无效裁剪严重&quot;，不能外推为&quot;全量准确率 95%&quot;。</li>
+<li>复核全程在离线沙箱机上进行，输入仅为 <code>crop-queue</code> 里已裁剪的截图副本，<strong>未带出任何客户资料原图</strong>，符合&quot;工厂原始数据不出内网&quot;红线。</li>
+<li>复跑脚本与逐张结果（JSON/CSV）已留存，可对任意新一批 <code>crop-queue</code> 直接复算。</li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
