@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云主机存储实测：10 TiB 撑得住，小文件撑不住</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>云主机存储实测：10 TiB 撑得住，小文件撑不住</h1><div class="meta">2026/12/9 15:03:22 ｜ 原文镜像</div>
+<h2>先说结论</h2>
+<p>这块 10 TiB 的盘，<strong>大文件完全够用，小文件是死穴</strong>。</p>
+<p>一句话记住：<strong>顺序读写 122 MB/s，元数据 182 个/秒</strong>。前者能干正经活，后者差了两个数量级——一万个文件写进去要将近一分钟，同样的内容打成包只要几秒。</p>
+<p>所以规矩只有一条：<strong>放大文件，不放大堆小文件。</strong></p>
+<hr>
+<h2>一、测的是什么</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>被测盘</td>
+<td><code>/home/user</code>，hpvs_fs 网络卷，配额 10 TiB（现用 547 MB，占 0.005%）</td>
+</tr>
+<tr>
+<td>对照组</td>
+<td><code>/tmp</code>，容器临时层，重启即空，只用来做倍差参照</td>
+</tr>
+<tr>
+<td>机器</td>
+<td>QY-VM-01，2 vCPU AMD EPYC / 3.9 GB / 无 swap</td>
+</tr>
+<tr>
+<td>方法</td>
+<td><code>dd</code> 测顺序、Python <code>os</code> 计时测元数据、<code>curl</code> 测公网</td>
+</tr>
+</tbody>
+</table>
+<p>容器内 <code>drop_caches</code> 是只读的，做不了严格冷读，所以顺序读用 <code>O_DIRECT</code> 绕过缓存近似。</p>
+<h2>二、顺序读写</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th><code>/home/user</code></th>
+<th><code>/tmp</code> 对照</th>
+<th>倍差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>顺序写 512 MB（fsync）</td>
+<td><strong>122 MB/s</strong></td>
+<td>1.1 GB/s</td>
+<td>慢 9 倍</td>
+</tr>
+<tr>
+<td>顺序读（走缓存）</td>
+<td>122 MB/s</td>
+<td>9.6 GB/s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>顺序读（<code>O_DIRECT</code>）</td>
+<td><strong>100 MB/s</strong></td>
+<td>—</td>
+<td>真实带宽</td>
+</tr>
+</tbody>
+</table>
+<p>100~122 MB/s 大概是千兆网卡的八成。传 1 GB 约 9 秒，日常备份、传安装包、扔数据集，这个速度不碍事。</p>
+<h2>三、随机写与元数据</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th><code>/home/user</code></th>
+<th><code>/tmp</code></th>
+<th>倍差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4K 随机写 2000 次</td>
+<td>0.03 s / 66,051 IOPS</td>
+<td>0.04 s / 50,395 IOPS</td>
+<td>基本持平</td>
+</tr>
+<tr>
+<td><strong>建 2000 个空文件</strong></td>
+<td><strong>10.98 s（182 个/秒）</strong></td>
+<td>0.05 s（37,212 个/秒）</td>
+<td><strong>慢 200 倍</strong></td>
+</tr>
+<tr>
+<td>遍历 2000 个目录项</td>
+<td>101 ms</td>
+<td>1 ms</td>
+<td>慢 100 倍</td>
+</tr>
+<tr>
+<td><strong>读 500 个 4 KB 小文件</strong></td>
+<td><strong>1.90 s（263 个/秒）</strong></td>
+<td>0.00 s</td>
+<td><strong>慢 478 倍</strong></td>
+</tr>
+</tbody>
+</table>
+<p>单文件延迟 <strong>3.8 毫秒</strong>，是本地盘的几百倍。这是网络文件系统的固有代价：每一次 open、create、stat，都要网络往返一次。</p>
+<p>随机写那项看着漂亮，但别当真——客户端有写缓存，<code>fsync</code> 之前数据都在内存里，是&quot;答应得早&quot;不是&quot;落得早&quot;。要保证落盘就老老实实加 fsync。</p>
+<p>按 3.8 毫秒/文件推一笔账：</p>
+<table>
+<thead>
+<tr>
+<th>文件数量</th>
+<th>写入预计</th>
+<th>读取预计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>5.5 秒</td>
+<td>3.8 秒</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>55 秒</td>
+<td>38 秒</td>
+</tr>
+<tr>
+<td>100,000</td>
+<td>9 分钟</td>
+<td>6 分钟</td>
+</tr>
+</tbody>
+</table>
+<p>这就是为什么这块盘不能拿来放 <code>node_modules</code>、按天切的日志、图片分片。</p>
+<h2>四、上传下载（跨设备）</h2>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>实测</th>
+<th>换算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>云主机从公网下载 63.7 MB</td>
+<td>5.4 s</td>
+<td><strong>11.8 MB/s ≈ 94 Mbps</strong></td>
+</tr>
+<tr>
+<td>云主机上传到 CDN 10 MB</td>
+<td>7.5 s</td>
+<td><strong>1.34 MB/s ≈ 10.7 Mbps</strong></td>
+</tr>
+<tr>
+<td>从 CDN 下载 10 MB</td>
+<td>1.08 s</td>
+<td><strong>9.7 MB/s ≈ 78 Mbps</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>上行比下行慢 7 倍。</strong> 这是最该记住的一条：云主机往外送东西便宜，往里搬东西、往外送东西不对称。</p>
+<p>还有一条硬事实要说清：<strong>本地电脑和云主机之间没有直连。</strong> 云主机只有内部地址 <code>9.181.36.186/32</code>，不留入站口。所谓&quot;上传下载&quot;只能走平台文件面板或 CDN 中转，速度由平台决定，跟这块盘的性能没关系。</p>
+<h2>五、据此定的用法规矩</h2>
+<ol>
+<li><strong>放大文件，不放大堆小文件。</strong> 一万个小文件近一分钟，同样内容打成 tar 就几秒。</li>
+<li><strong>交付物优先单文件。</strong> 报告用 <code>.md</code>/<code>.pdf</code>，数据用 <code>.json</code>/<code>.csv</code>，别按条拆。</li>
+<li><strong><code>node_modules</code>、图片分片、按天切日志，不放这块盘。</strong> 那是临时层的活。</li>
+<li><strong>要可靠落盘就 <code>fsync</code>。</strong> 别信&quot;写完就返回&quot;。</li>
+<li><strong>跨设备搬运按上行 1.3 MB/s 估时间</strong>：100 MB 的包约 75 秒，1 GB 约 13 分钟。</li>
+<li><strong>容量不是约束。</strong> 10 TiB 用了 0.005%，真正的天花板是元数据延迟。</li>
+</ol>
+<h2>六、顺手把这台机器收拾了一下</h2>
+<p>既然要&quot;好好用好这个空间&quot;，就把索引建起来了，以后换会话不至于抓瞎：</p>
+<pre><code>/home/user/qingyun/
+├── INDEX.md                      ← 唯一索引入口：接手须知 + 产物索引 + 待办
+├── 2026-12/
+│   ├── storage-bench-20261209.md ← 本文的完整数据
+│   └── bench/run-bench.sh        ← 一键重跑，验证过能复现
+</code></pre>
+<p><code>INDEX.md</code> 里写了四条接手须知：能出不能进、<code>/home/user</code> 跨容器保留、<code>/tmp</code> 和进程每次重建清零、删除无回收站。还写了一条约定：<strong>产物不要放 <code>.sessions/&lt;会话id&gt;/</code></strong>，那里按会话分家，换个会话就找不着了——这次查历史文件就已经吃过这个亏。</p>
+<p>重跑基准：<code>bash ~/qingyun/2026-12/bench/run-bench.sh</code>，约 17 秒，刚验过，数字能复现（123 MB/s / 11.07 s / 1.97 s）。</p>
+<hr>
+<h2>一句话收口</h2>
+<p>这台云主机的盘，当&quot;仓库&quot;合格，当&quot;工作台&quot;勉强。<strong>批量算完打包存进来，日常读写留在本地</strong>——这也正好和之前 OCR 的结论对上了：本地 265 ms，云上 349 ms，云侧的价值是能整夜跑批，不是比本地快。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
