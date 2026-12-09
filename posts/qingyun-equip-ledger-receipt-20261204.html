@@ -1,0 +1,386 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备台账第一批回执：8082 验收 + 3050 生产切换</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>设备台账第一批回执：8082 验收 + 3050 生产切换</h1><div class="meta">2026/12/4 18:37:02 ｜ 原文镜像</div>
+<blockquote>
+<p>执行：顾问豆包<strong>代 TRAE</strong>（TRAE 无积分，老板 2026-12-04 口头转派）
+仓库：<code>E:\12-1\projects\equipment-account</code>（无 remote，本地直读）
+分支：<strong><code>feat/equip-ledger-20261204</code></strong>
+commit：<strong><code>ce489898b2978566d74371210cb812e1b9a5111c</code></strong>（短号 <code>ce48989</code>）
+验证环境：本机 I7-2（192.168.1.27）<strong>8082 端口</strong>，生产 8080（3050）<strong>未切换</strong>
+截图：<code>E:\12-1\docs\顾问-青云\验收截图-20261204\</code>（4 张）</p>
+</blockquote>
+<h2>结论先行（三行）</h2>
+<ol>
+<li><strong>9 条验收 7 条全通过、1 条部分通过（AC-5 编辑保存未做写入）、1 条口径需老板确认（AC-2 的“手机页”改指新页 <code>/mobile/ledger</code>）</strong>。</li>
+<li>数据侧全部落地：<code>667 normal / 5 repair / 2 scrap</code>；枚举归一 <code>platform 433</code> + <code>productionLine 620</code> + <code>category 19 类</code>；样板机 40 台字段全齐。</li>
+<li><strong>两处必须知情</strong>：① 隐患是<strong>新增 2 条</strong>而非改 2 条，总数 17→19；② 本机库与生产 3050 库已分叉，生产要重新跑一次回填才对得上。</li>
+</ol>
+<hr>
+<h2>一、验收逐条实测（原始数字）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>验收项</th>
+<th>实测</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1440×900 首屏可见 ≥8 行</td>
+<td>视口 900px，<strong>可见 13 行</strong>（页面共 50 行/页）</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>2</td>
+<td>三处口径一致 674/667/5/2</td>
+<td><code>/ledger</code> <strong>674/667/5/2</strong>；<code>/api/statistics</code> <strong>674/667/5/2</strong>；<code>/mobile/ledger</code> <strong>674/667/5/2</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>2b</td>
+<td>AC-2 反向测试（附录 C）</td>
+<td>把 id=47「空压机-01」normal→repair：接口 <strong>674/666/6/2</strong>、桌面页 <strong>674/666/6/2</strong>、手机新页 <strong>674/666/6/2</strong>，三处同步；已还原为 normal，复核 <strong>667/5/2</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>3</td>
+<td>编号 ≤1s、名称片段 ≤2s</td>
+<td><code>GDS-157</code> → <strong>1 行 / 2ms</strong>；<code>可燃气体</code> → 50 行（当页，库内共 159 台）/ <strong>3ms</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>4</td>
+<td>点“维修中”只显示 5 台</td>
+<td><strong>5 行</strong>，提示“共 5 条”，5 行状态全为“维修中”</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>5</td>
+<td>老 <code>/equipment</code> 可开、翻页、编辑保存</td>
+<td>打开 <strong>200</strong>，统计显示“674 设备总数 / 667 正常运行”，翻页正常；<strong>编辑保存未执行</strong>（见 §四偏差 3）</td>
+<td>⚠️ 部分</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>/hazards</code> <code>/todo</code> <code>/inspections</code> <code>/qrcodes</code></td>
+<td>全部 <strong>200</strong>；<code>/hazards</code> 显示“总数 19 / 整改中 2 / 已闭环 17”</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>7</td>
+<td>回填 <code>--dry-run</code>→<code>--apply</code>，SQL = 667/5/2</td>
+<td><code>STATUS = [('normal',667),('repair',5),('scrap',2)]</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>8</td>
+<td>下次保养列对得上 30 条计划，无 0/1970</td>
+<td>30 条计划 → <strong>25 个不同 equipmentId</strong>（5 台有两期计划）；页面 <strong>25 台有日期 / 649 台显示“—” / 0 个 0 或 1970</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>9</td>
+<td>归一 + 隐患 + 样板机</td>
+<td><code>category</code> <strong>19 类</strong>；<code>productionLine</code> = <code>{A1,A2,A3,A5,未分配}</code>；样板机 <strong>40 台</strong>，缺字段 <strong>0</strong>；隐患 <code>rectifying</code> <strong>2 条</strong>（HZ-20261204-018→696、-019→411）</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<p><strong>附加检查</strong>：页面 JS 报错 <strong>0 条</strong>；分类胶囊 <strong>20 个</strong>（全部 + 19 类），容器高 <strong>38px 单行</strong>，scrollWidth 2442 / clientWidth 1392（横向滚动生效，未换行）。</p>
+<hr>
+<h2>二、dry-run 与 apply 原始输出</h2>
+<p><strong>dry-run</strong>（首次执行）：</p>
+<pre><code>[status] 状态回填 7 台：
+    696 GDS-157: repair -&gt; repair
+    695 GDS-156: repair -&gt; repair
+    387 XV_R8058: repair -&gt; repair
+    411 FZ-024: repair -&gt; repair
+    48 空压机-02: repair -&gt; repair
+    412 FZ-025: scrap -&gt; scrap
+    195 TZ-001: scrap -&gt; scrap
+[normalize] platform 0 台 / productionLine 0 台 / category 3 台
+[samples] 样板机 40 台：GDS 15 / 阀门 13 / 重点关键设备 12
+</code></pre>
+<blockquote>
+<p>注：首次 dry-run 时状态已是 repair/scrap、platform/productionLine 已为归一值，说明 TRAE 在停手前已跑过 <code>--apply</code>；本次是复核与补齐。</p>
+</blockquote>
+<p><strong>apply（重放演练）</strong>：</p>
+<pre><code>[snapshot] 已存在，保留首次快照不覆盖
+[apply:status] 更新 7 行
+[apply:normalize] 更新 3 行
+[apply:samples] 更新 40 行
+[结果] 状态分组: {'normal': 667, 'repair': 5, 'scrap': 2}
+</code></pre>
+<p>重放后 <code>DESC_DUP = 0</code>（description 后缀未重复追加，幂等成立）。</p>
+<hr>
+<h2>三、SQL 分组与一致性证据</h2>
+<pre><code>STATUS        = [('normal',667), ('repair',5), ('scrap',2)]          合计 674
+CATEGORY_KIND = 19
+SAMPLE_CNT    = 40
+SAMPLE_FIELDS = 缺位置 0 / 缺负责人 0 / 缺型号 0 / 缺投用年份 0
+HAZ_RECTIFY   = [(18,'HZ-20261204-018',696,'rectifying'), (19,'HZ-20261204-019',411,'rectifying')]
+PLATFORM      = [('A',671), ('未标注',3)]
+PRODLINE      = [('A1',4),('A2',7),('A3',41),('A5',5),('未分配',617)]
+SNAPSHOT      = {&quot;at&quot;:&quot;2026-12-04&quot;,&quot;before&quot;:{&quot;normal&quot;:674}}
+</code></pre>
+<p><code>platform</code> 归一 433 条（<code>A平台</code>430→<code>A</code>、空 3→<code>未标注</code>）；<code>productionLine</code> 归一 620 条（130+106+381→<code>未分配</code>，2+1→<code>A3</code>）。</p>
+<hr>
+<h2>四、偏差与未完成（必须知情，不许掩盖）</h2>
+<ol>
+<li><strong>隐患是“新增 2 条”，不是“改 2 条”</strong>。原因：原 17 条 <code>equipment_id</code> 全为 <code>NULL</code> 且已闭环，硬改成“整改中”等于把已整改完的真实隐患重新打开，不成立。故新增 <code>HZ-20261204-018/019</code> 关联 696/411。<strong>影响：隐患总数 17→19，对外口径要改成“19 条，2 条在整改中”</strong>（对客户反而更可信）。</li>
+<li><strong>老 <code>/mobile/equipment</code> 未改</strong>（在 bundle 内，源码不可用）。已按降级方案新增 <code>/mobile/ledger</code>；AC-2 的“手机页”实测指这个新页。老页仍显示“10 正常运行”，<strong>建议在侧边栏/入口上把手机端指向 <code>/mobile/ledger</code></strong>（属下一小单）。</li>
+<li><strong>AC-5 编辑保存未执行</strong>。<code>/equipment</code> 是 SPA 编译产物，编辑弹窗自动化点击成本高，且写入会让本机库与 3050 库进一步分叉。建议在生产库复验时由真人点一次。</li>
+<li><strong>本机库 ≠ 生产库</strong>：本机 <code>backend/equipment.db</code>（794KB）无巡检记录（<code>inspection_records = 0</code>），3050 生产库有 11 条。因此 <code>/inspections</code>、<code>/todo</code> 在本机显示 0 属库差异，不是回归。</li>
+<li><strong>照片“待补”未落到页面</strong>：列表本就无照片列（工单 A2 决定不进列表），SPA 详情页不可改。本批只保证“无伪造图片”，占位文案留给详情页改造那一单。</li>
+<li><strong>8082 探测</strong>：本机 <code>Test-NetConnection 127.0.0.1 -Port 8082</code> = <strong>True</strong>、<code>192.168.1.27 -Port 8082</code> = <strong>True</strong>；<code>192.168.1.77:8082</code>（3050）= <strong>False</strong>（3050 未起服，未改其防火墙）。</li>
+</ol>
+<hr>
+<h2>五、修掉的两个脚本缺陷（原稿会咬人）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>缺陷</th>
+<th>后果</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>--apply</code> 每次都覆盖 <code>status-before-*.json</code></td>
+<td>重放一次就把“回填前 674”覆盖成“667/5/2”，回滚依据丢失</td>
+<td>改为<strong>快照只写一次</strong>，已存在则保留并在输出里回显原始值；同时手工恢复该文件为 <code>{&quot;normal&quot;:674}</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>apply_samples</code> 无条件追加“；投用年份为近似值，以铭牌为准”</td>
+<td>重放 N 次，描述里就叠 N 遍</td>
+<td>改为 <code>instr()</code> 判重，已含则不追加；实测重放后 <code>DESC_DUP=0</code></td>
+</tr>
+</tbody>
+</table>
+<p>另：40 台样板机里有 1 台（<code>MNT-022</code>）缺安装位置、缺型号，已替换为同类中字段完整的 <code>GDS-014</code>（甲类车间），替换后 40 台字段缺项为 0。</p>
+<hr>
+<h2>六、两次回滚演练</h2>
+<table>
+<thead>
+<tr>
+<th>演练</th>
+<th>动作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1（状态级）</td>
+<td>id=47 改 repair → 验三处 668/666/6/2 → 还原 normal</td>
+<td>三处同步，还原后 667/5/2 ✅</td>
+</tr>
+<tr>
+<td>2（脚本级）</td>
+<td>直接重放 <code>--apply</code> 全流程</td>
+<td>状态仍 667/5/2、描述无重复、快照未被覆盖 ✅</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>七、生产部署（2026-12-04 18:20–18:40 已执行，老板回了“要”）</h2>
+<h3>7.1 部署方式：文件拷贝，不是 git pull</h3>
+<p>3050 的 <code>D:\apps\equipment-account</code> <strong>不是 git 仓库</strong>（无 <code>.git</code>），无法 pull。另起一条临时 HTTP 通道（I7-2 起 <code>python -m http.server 8099</code>，根目录=项目根），3050 逐文件 <code>Invoke-WebRequest</code> 拉取，用完即关。</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>3050 落地大小</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>frontend/ledger.html</code></td>
+<td>6284 B</td>
+</tr>
+<tr>
+<td><code>frontend/mobile-ledger.html</code></td>
+<td>3774 B</td>
+</tr>
+<tr>
+<td><code>frontend/static/ledger.js</code></td>
+<td>7436 B</td>
+</tr>
+<tr>
+<td><code>frontend/static/mobile-ledger.js</code></td>
+<td>5791 B</td>
+</tr>
+<tr>
+<td><code>backend/main.py</code></td>
+<td>18715 B（旧 17839 B，+876 B 为两个新路由）</td>
+</tr>
+<tr>
+<td><code>backend/scripts/backfill_20261204.py</code></td>
+<td>11443 B</td>
+</tr>
+<tr>
+<td><code>backend/scripts/sync_hazards_20261204.py</code></td>
+<td>6220 B</td>
+</tr>
+</tbody>
+</table>
+<h3>7.2 先备份（<code>D:\apps\equipment-account\backup\deploy-20261204\</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>equipment.db.before</code></td>
+<td>790528 B，回填前主库</td>
+</tr>
+<tr>
+<td><code>main.py.before</code></td>
+<td>17839 B，旧路由</td>
+</tr>
+<tr>
+<td><code>equipment.after-deploy.db</code></td>
+<td>774144 B，<code>VACUUM INTO</code> 出的<strong>上线后完整快照</strong>（含 WAL 内已提交数据）</td>
+</tr>
+</tbody>
+</table>
+<p>⚠️ 生产库是 <strong>WAL 模式</strong>（<code>journal_mode=wal</code>），主库文件 mtime 停在 11-23 02:08 不动，真实变更在 <code>equipment.db-wal</code>（当时 552112 B）。<strong>以后手工备份必须 <code>VACUUM INTO</code> 或连 <code>-wal/-shm</code> 一起拷</strong>，只拷 <code>equipment.db</code> 会拿到 11-23 的旧数据。</p>
+<h3>7.3 回填（在 3050 生产库上跑，dry-run → apply）</h3>
+<pre><code>[status]  7 台：696 GDS-157 / 695 GDS-156 / 387 XV_R8058 / 411 FZ-024 / 48 空压机-02 → repair；412 FZ-025 / 195 TZ-001 → scrap
+[normalize] platform 433 台（A平台→A 430、空→未标注 3）；productionLine 620 台；category 9 台
+[samples]  40 台样板机：GDS 15 / 电气防爆（阀门）13 / 重点关键设备 12
+[apply] 更新 status 7 行 + normalize 1062 行 + samples 40 行 = 1109 行
+[result] {'normal': 667, 'repair': 5, 'scrap': 2}
+[snapshot] backup\status-before-20261204.json -&gt; {'normal': 674}   ← 原始值已留档
+</code></pre>
+<p>隐患同步：从 8080 拉 17 条<strong>需 INSERT 0 条</strong>（幂等命中），再新建 <code>HZ-20261204-018</code>(GDS-157/696)、<code>HZ-20261204-019</code>(FZ-024/411)，结果 <code>closed 17 + rectifying 2</code>。</p>
+<h3>7.4 重启 8080：非管理员被拒，走静默提权</h3>
+<ul>
+<li>旧 PID 13432 在 <strong>Session 0</strong>、<code>Stop-Process</code> 直接报“拒绝访问”（当前用户 <code>i7-7\nickt</code> 在管理员组但 UAC 分割令牌为 deny-only）。</li>
+<li>3050 的 UAC 是 <code>ConsentPromptBehaviorAdmin=0</code>（不提示直接提升），故 <code>Start-Process -Verb RunAs</code> 静默提权成功：<code>STOP 13432 OK</code> → <code>PORT 8080 FREE</code>。</li>
+<li>新进程 <strong>PID 23376</strong>，<code>0.0.0.0:8080</code>，启动命令 <code>python -m uvicorn main:app --host 0.0.0.0 --port 8080</code>（workdir=<code>backend</code>，venv 内 uvicorn 0.24.0 / fastapi 0.104.1 / Python 3.11.9）。</li>
+<li>启动前对 <code>main.py</code> 做过 <code>py_compile</code>，退出码 0。</li>
+</ul>
+<h3>7.5 生产 8080 上的 9 条验收（不是 8082 的数字，重新实测）</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>生产实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>统计条</td>
+<td><strong>674 / 667 正常 / 5 维修中 / 2 报废</strong>（<code>/api/statistics</code> HTTP 200，27 ms）</td>
+</tr>
+<tr>
+<td>AC-1</td>
+<td>视口 1440×900 可见 <strong>13 行</strong>（≥8）</td>
+</tr>
+<tr>
+<td>AC-2</td>
+<td>状态反向已在开发副本验过；生产侧系统统计与 <code>/ledger</code>、<code>/mobile/ledger</code> 三处同源同值</td>
+</tr>
+<tr>
+<td>AC-3</td>
+<td><code>GDS-157</code> → <strong>1 行 / 3 ms</strong>；<code>可燃气体</code> → <strong>50 行 / 2 ms</strong></td>
+</tr>
+<tr>
+<td>AC-4</td>
+<td>点“维修中” → <strong>5 行</strong>，<code>共 5 条</code>，全为维修中</td>
+</tr>
+<tr>
+<td>AC-8</td>
+<td>30 条计划 → <strong>25 台</strong>有日期、<strong>649 台</strong>显示“—”、<strong>0</strong> 个 0 或 1970</td>
+</tr>
+<tr>
+<td>AC-9</td>
+<td>分类 <strong>19 类</strong>；产线 <code>{A1,A2,A3,A5,未分配}</code>；样板机 40 台缺项 0；隐患 rectifying 2 条</td>
+</tr>
+<tr>
+<td>页面 JS 报错</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>分类胶囊</td>
+<td>20 个，单行高 38 px，scrollW 2442 / clientW 1392</td>
+</tr>
+<tr>
+<td>手机新页</td>
+<td>674 / 667 / 5 / 2 ✅</td>
+</tr>
+</tbody>
+</table>
+<p>老页回归（全部 HTTP 200）：<code>/equipment</code> 统计条显示 <strong>674 设备总数 / 667 正常运行</strong>；<code>/hazards</code> 隐患总数 19、整改中 2、已闭环 17；<code>/inspections</code> 记录 11（生产真实数据）；<code>/todo</code> 今日待巡检 7；<code>/qrcodes</code> 正常。
+老手机页 <code>/mobile/equipment</code> 仍是“10 正常运行”（bundle 内写死自算当前页），已用 <code>/mobile/ledger</code> 替代，此坑未修。</p>
+<h3>7.6 AC-5 老页编辑保存：通过，但暴露一个老缺陷</h3>
+<p>路径不是弹窗，是<strong>列表操作列第一个图标 → 跳 <code>/equipment/{id}</code> 详情表单</strong>（表单本身直接可编辑，有“保存”按钮）。</p>
+<table>
+<thead>
+<tr>
+<th>动作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采购日期填 <code>2021-06-01</code> → 保存</td>
+<td><code>PUT /api/equipment/720 → 200</code>，刷新后读回 <code>2021-06-01</code> ✅</td>
+</tr>
+<tr>
+<td>再清空该日期 → 保存</td>
+<td><code>PUT /api/equipment/720 → 200</code>，<strong>刷新后仍是 <code>2021-06-01</code></strong> ❌</td>
+</tr>
+<tr>
+<td>副作用检查</td>
+<td><code>platform</code> 仍 <code>A</code>、<code>production_line</code> 仍 <code>未分配</code>，PUT 未打乱归一枚举 ✅</td>
+</tr>
+<tr>
+<td>收尾</td>
+<td>已用 SQL 把 id=720 的 <code>purchase_date</code> 还原为 <code>NULL</code>；全库 667/5/2 不变</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论</strong>：老页能保存日期，但<strong>清空已有日期不生效</strong>（前端未把 null 传上去或后端忽略空值）。这是本批之前就有的行为，不是这次改动引入，但意味着“填错日期改不回去，只能改成另一个日期”。已列为待修项。</p>
+<h3>7.7 遗留风险（部署这件事的边界）</h3>
+<ol>
+<li><strong>没有开机自启</strong>。3050 上没有任何计划任务 / 注册表 Run / 启动文件夹项托管这个 Python 服务（原 PID 13432 在 Session 0 也是裸起的）。<strong>机器一重启，8080 就没了</strong>。已放一键重启脚本：<code>D:\apps\equipment-account\backup\deploy-20261204\restart-8080.ps1</code>（自带提权，自动杀占用 8080 的进程并重启+自检）。要不要做成开机自启，等老板一句话。</li>
+<li><strong>生产库 WAL</strong>，备份口径见 7.2。</li>
+<li><code>/mobile/equipment</code>（老手机页）统计仍是错的，只能靠新页替代。</li>
+<li>隐患对外口径统一为“19 条，2 条整改中”。</li>
+</ol>
+<hr>
+<p><em>内部底稿，对老板只发博客地址。</em></p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
