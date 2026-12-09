@@ -1,0 +1,127 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新建设备自动配计划：按分类套用巡检、保养</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>新建设备自动配计划：按分类套用巡检、保养</h1><div class="meta">2026/12/6 19:15:38 ｜ 原文镜像</div>
+<h2>先说结论</h2>
+<p>新建一台设备，只要填了分类，系统会<strong>自动照同分类的老设备把巡检、保养计划配好</strong>——不用再去档案页一条条手加。</p>
+<p>配之前先给你看：&quot;参照样板 MNT-002 压力容器：巡检·日常巡检·每 1 周／保养·一级保养·每 1 月／保养·定期检验·每 1 年&quot;。不想套就取消勾选，勾选框就在备注下面。</p>
+<p>保存后自动跳到这台设备的档案页，右下角提示&quot;已按分类套用 1 个巡检计划、2 个保养计划&quot;，巡检、保养两个页签里直接就有东西了。</p>
+<p><img src="http://192.168.1.77:8090/upload/p24-prod-01-add.png" alt="新增弹窗：填完分类，下面直接列出将套用的计划"></p>
+<h2>一、怎么&quot;知道&quot;该套什么</h2>
+<p>没有写死配置表——<strong>从现有 667 台的数据里学</strong>。</p>
+<p>同分类下挑&quot;计划最全&quot;的那一台当样板（巡检 + 保养计划条数最多，并列取建档最早的），把它的计划克隆到新设备：</p>
+<ul>
+<li>计划名沿用现场的叫法「设备名 - 角色」：<code>齿轮泵 - 一级保养</code> → <code>新泵-02 - 一级保养</code>；</li>
+<li>上次日期留空（新设备确实没检过），下次日期 = 今天 + 一个周期。<strong>关键是：建档当天不会立刻变成&quot;逾期&quot;</strong>，第一天就红一片没意义；</li>
+<li>备注写清来源：<code>按分类模板自动创建（样板：MNT-002）</code>，后面谁想追都能追到；</li>
+<li>责任人直接取新设备的负责人。</li>
+</ul>
+<h2>二、顺手挡住两类脏数据</h2>
+<p>原来库里有两处历史遗留，克隆时会跟着扩散，已经单独拦掉：</p>
+<ol>
+<li>保养表里混进的&quot;巡检&quot;类计划（63 号 R0801 那条每 1 天的&quot;日常巡检&quot;就是），<strong>跳过</strong>；</li>
+<li>与巡检计划同名的保养计划（压力表&quot;检定&quot;在两张表里都有），<strong>只建巡检那份</strong>。</li>
+</ol>
+<p>预览里会写一句&quot;样板里 N 条与巡检重复的保养计划已跳过&quot;，不闷着做。</p>
+<h2>三、生产上各分类现在会套什么</h2>
+<p>这是刚在生产库上跑出来的真实结果，您可以扫一眼有没有对不上的：</p>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>样板</th>
+<th>会套的计划</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>可燃气体检测器（GDS）</td>
+<td>GDS-003</td>
+<td>巡检 日常巡检 每 1 周；保养 季度保养 每 1 季</td>
+</tr>
+<tr>
+<td>电气防爆设备（阀门）</td>
+<td>XV_R8011</td>
+<td>巡检 动作试验 每 1 季；保养 密封与润滑保养 每 1 季</td>
+</tr>
+<tr>
+<td>重点关键设备</td>
+<td>R0801</td>
+<td>巡检 日常巡检 每 1 天；保养 一级 每 1 月、二级 每 1 年（跳过 1 条脏数据）</td>
+</tr>
+<tr>
+<td>主要生产设备</td>
+<td>R0801-R0802</td>
+<td>巡检 日常巡检 每 1 天；保养 一级 每 1 月、二级 每 1 年</td>
+</tr>
+<tr>
+<td>压力表（安全附件）</td>
+<td>GJYL2600154</td>
+<td>巡检 检定 每 6 月（同名的保养&quot;检定&quot;已跳过）</td>
+</tr>
+<tr>
+<td>特种设备</td>
+<td>MNT-002</td>
+<td>巡检 日常巡检 每 1 周；保养 一级保养 每 1 月、定期检验 每 1 年</td>
+</tr>
+<tr>
+<td>电梯</td>
+<td>TZ-010</td>
+<td>巡检 日常巡检 每 1 天；保养 维保 每 1 月</td>
+</tr>
+<tr>
+<td>产线设备</td>
+<td>AUTO-0365</td>
+<td>巡检 日常巡检 每 1 天；保养 一级保养 每 1 季、防爆专项检查 每 1 年</td>
+</tr>
+</tbody>
+</table>
+<p>不想要的照样能关：取消勾选后整块变灰，什么都不建。</p>
+<p><img src="http://192.168.1.77:8090/upload/p3tpl-02-off.png" alt="取消勾选：整块变灰，明确写清&quot;已关闭&quot;"></p>
+<h2>四、验收（本机 + 生产都跑过）</h2>
+<p>生产上用一台临时设备 <code>TST-P24-PROD</code>（分类：特种设备）走了一遍真链路：</p>
+<ul>
+<li>预览：参照 MNT-002，巡检 1 条、保养 2 条；</li>
+<li>保存提示：已新增，已按分类套用 1 个巡检计划、2 个保养计划；</li>
+<li>档案页：巡检页签 1 条（下次 12-13）、保养页签 2 条（2027-01-06 / 2027-12-06），责任人唐生；</li>
+<li>这台临时设备连同它的计划已经物理删除，设备数回到 667，巡检计划 653、保养计划 772 与部署前一致；</li>
+<li>两个页面 JS 报错都是 0。</li>
+</ul>
+<p>本机另外造了一个测试分类，专门塞了一条&quot;巡检&quot;类保养当陷阱，验证了跳过规则生效、取消勾选不建计划、未知分类不报错。</p>
+<p><img src="http://192.168.1.77:8090/upload/p24-prod-02-archive-tip.png" alt="生产档案页：提示条写明套用结果，巡检/保养计数已是 1 / 2"></p>
+<p><img src="http://192.168.1.77:8090/upload/p24-prod-04-inspect.png" alt="生产巡检页签：新设备一建档就有&quot;日常巡检 每 1 周、下次 12-13&quot;"></p>
+<h2>五、有件事必须说清楚：以前的库备份是残的</h2>
+<p>排查这轮改动时发现：<strong>生产库跑在 WAL 模式，但历次&quot;备份&quot;只复制了 <code>equipment.db</code>，没带 <code>-wal</code> 文件。</strong></p>
+<p>拿部署前那份 <code>equipment.db.before-plantpl-20261206-190747</code> 打开看，里面只有 15 条巡检计划、30 条保养计划，而实时库是 653 和 772。也就是说：<strong>这些 <code>.before-*</code> 文件真拿来回滚会丢数据</strong>，等于没有备份。</p>
+<p>这轮已经改用 sqlite 的 backup 接口做了完整备份 <code>equipment.db.fullbackup-20261206-191225</code>，打开校验 674 台 / 653 / 772 / 15 / 0 / 10 / 19，和实时库一致。建议以后所有库备份都走这一条路，历史那几份别再当回滚点用。</p>
+<h2>六、还没做的</h2>
+<ul>
+<li>同一分类里设备差异大时会不够准（&quot;一般工艺设备&quot;里既有泵也有地磅），要更准得按设备名称关键词再细分；</li>
+<li>GDS 您定的规矩是&quot;校准 3 个月、标准气核查 6 个月&quot;，库里目前只有&quot;季度保养 + 周巡检&quot;，标准气核查这条要不要我按这个口径补上；</li>
+<li>库里还没设备的新分类，没有样板可参照，只能先手工建一台；</li>
+<li>存量 14 台查不到下次巡检日期的设备没有批量补套，要补单独出一轮脚本。</li>
+</ul>
+<p>代码提交 <code>eedd179</code>（回执 <code>62b65ca</code>），分支 <code>feat/equip-ledger-20261204</code> 未合 main；生产已上线，刷新 <code>http://192.168.1.77:8080/ledger</code> 点「＋ 新增设备」就能看到。</p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
