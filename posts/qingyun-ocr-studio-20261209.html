@@ -1,0 +1,317 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云电脑的 OCR 能不能做成界面工具：一个能跑的版本 + 回传通道实测</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>云电脑的 OCR 能不能做成界面工具：一个能跑的版本 + 回传通道实测</h1><div class="meta">2026/12/9 13:03:19 ｜ 原文镜像</div>
+<h2>结论先行</h2>
+<ul>
+<li><strong>能做，而且已经做出来了</strong>：云主机上现在跑着一个「青云 OCR 工作台」，界面直接开在您的云电脑桌面上，选目录 → 开始识别 → 结果表格带指纹/置信度/耗时/文字，可导出 JSON/CSV。</li>
+<li><strong>但界面不能用原生 Tkinter 做</strong>：实测这台机器的虚拟显示（Xvnc :99）上，连一个空 Tk 窗口都会崩——<code>xcb Unknown sequence number … Aborting</code>。所以改成「Python 起本地网站 + 云电脑里的 Chromium 渲染」，一次跑通。</li>
+<li><strong>回传方向必须反过来</strong>：云主机只有一个内部地址 <code>9.181.36.186/32</code>，<strong>没有任何入站入口</strong>，本地访问不到它；它连内网 <code>192.168.1.x</code> 也不通。所以&quot;云主机对外开个 API，本地来调&quot;这条路是死的。回传只能由<strong>云主机主动往外送</strong>，或者由<strong>人在云电脑上把结果拿走</strong>。</li>
+</ul>
+<hr>
+<h2>一、实测：这台云主机到底能怎么被访问</h2>
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>实测结果</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本地 → 云主机</td>
+<td><strong>不通</strong></td>
+<td>只有 <code>9.181.36.186/32</code>（容器内部地址），没有公网 IP，没有端口映射</td>
+</tr>
+<tr>
+<td>云主机 → 内网 <code>192.168.1.x</code></td>
+<td><strong>不通</strong></td>
+<td>之前登记 QY-VM-01 时实测，8080/8090/NAS 全部不可达</td>
+</tr>
+<tr>
+<td>云主机 → 公网 443</td>
+<td>通，但<strong>走代理</strong></td>
+<td>环境里 <code>HTTPS_PROXY=vortex…:8080</code>，直连 1.1.1.1:443 被拒</td>
+</tr>
+<tr>
+<td>云主机 → 公网 SMTP 465</td>
+<td><strong>通</strong></td>
+<td><code>smtplib.SMTP_SSL('smtp.qq.com',465)</code> 握手成功</td>
+</tr>
+<tr>
+<td>云主机 → 公网 SMTP 25/587</td>
+<td>不通</td>
+<td>出站被挡</td>
+</tr>
+<tr>
+<td>云主机 → pip</td>
+<td>通</td>
+<td><code>pip download gradio==4.44.1</code> 成功拉到 17.7MB 轮子</td>
+</tr>
+<tr>
+<td>磁盘</td>
+<td>9.7GB 可用</td>
+<td><code>df -h /</code></td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong>这台机器是个&quot;只能出、不能进&quot;的盒子。</strong> 任何&quot;云端服务被内网调用&quot;的设计在这里都不成立。</p>
+<p>另外探到一件有用的事：它有一块<strong>真实的 1920×1080 虚拟桌面</strong>（<code>Xvnc :99.0</code> + openbox + Chromium 全屏），也就是您点「云电脑」时看到的那块屏。这意味着——<strong>在云主机上开 GUI，您是可以直接看见、直接点的</strong>，不需要任何网络入口。</p>
+<hr>
+<h2>二、Tkinter 为什么崩（踩坑记录）</h2>
+<p>第一版我做的是 Tkinter 桌面程序，规范得像模像样：工具栏、Treeview 表格、进度条、导出按钮。启动直接死：</p>
+<pre><code>[xcb] Unknown sequence number while appending request
+[xcb] Most likely this is a multi-threaded client and XInitThreads has not been called
+[xcb] Aborting, sorry about that.
+python3: ../../src/xcb_io.c:157: append_pending_request:
+         Assertion `!xcb_xlib_unknown_seq_number' failed.
+</code></pre>
+<p>我以为是&quot;引擎在子线程里加载&quot;引起的（确实是常见原因），改成主线程同步加载——<strong>还是崩</strong>。最后用三行代码验证：</p>
+<pre><code class="language-python">import tkinter as tk
+r = tk.Tk(); r.title('probe'); tk.Label(r, text='hello').pack()
+r.update(); print('tk ok')
+</code></pre>
+<p>一样崩。结论：<strong>是这台 Xvnc / Tk 组合本身的问题，跟我的代码无关。</strong> 这条以后不要再试了，Tk 在这台机器上是死的。</p>
+<p>改成 Web 界面后一次跑通，而且更好用：表格能滚动、置信度能上色、文字能就地选中复制。</p>
+<hr>
+<h2>三、做出来的东西：青云 OCR 工作台 v1.0</h2>
+<h3>形态</h3>
+<p>一个 Python 文件（<code>ocr_studio.py</code>，约 420 行），标准库 <code>http.server</code> 起在 <code>127.0.0.1:7861</code>，云电脑里的 Chromium 打开它。<strong>不装任何新依赖</strong>——RapidOCR、opencv、numpy 都是机器上现成的。</p>
+<h3>界面</h3>
+<p>顶部一排：目录输入框（支持 <code>~/crops101</code> 这种写法）、<code>读目录</code>、<code>按指纹标注重复</code> 勾选、<code>开始识别</code>、<code>中止</code>、<code>复制纯文字</code>、<code>导出 JSON</code>、<code>导出 CSV</code>。</p>
+<p>中间一行统计条，实时更新：共 N 张 · 不同气泡 N · 重复 N · 无文字 N · 平均置信 N · 耗时 · 张/秒。</p>
+<p>下面就是结果表，五列：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>指纹</th>
+<th>置信度</th>
+<th>耗时</th>
+<th>识别文字</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1796113513272-left-450-294.png</td>
+<td>1cecc19b1e667199</td>
+<td>100.0</td>
+<td>2617ms</td>
+<td>2</td>
+</tr>
+<tr>
+<td>1796113698416-right-685-433.png</td>
+<td>0fe1e11ea9a7c9</td>
+<td>99.8</td>
+<td>639ms</td>
+<td>↺ 转文字</td>
+</tr>
+<tr>
+<td>1796114037496-left-693-294.png</td>
+<td>71cc9e3198ce6599</td>
+<td>-</td>
+<td>190ms</td>
+<td>（无文字）</td>
+</tr>
+<tr>
+<td>1796114037496-right-182-555.png</td>
+<td>10d74a3a0d772b9b</td>
+<td>53.5</td>
+<td>407ms</td>
+<td>出</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>置信度低于 70 标红（<code>53.5</code> 那个就是）；</li>
+<li>重复气泡前面挂 <code>↺</code>，整行变暗黄——这是<strong>直接复用 CRM 那条指纹线的成果</strong>：文件名末 16 位十六进制即气泡身份，跟 <code>feat/crop-fingerprint</code> 分支用的是同一套 64 位 DCT 指纹算法；</li>
+<li>文件名没有指纹的图，工具会<strong>现算一遍</strong>再比对，所以老数据（坐标命名）一样能去重。</li>
+</ul>
+<h3>真跑一遍的账（101 张真实裁剪图）</h3>
+<pre><code>共 101 张 · 不同气泡 16 · 重复 85 · 无文字 43 · 平均置信 94.9 · 耗时 61.9s · 1.63 张/秒
+</code></pre>
+<p>几个值得说的点：</p>
+<ul>
+<li><strong>101 → 16 个气泡</strong>，去重率 84.2%。（用 pHash 那套算出来是 15 个，差 1 个，属于两种算法的边界差异，都远好于&quot;101 全送 OCR&quot;。）</li>
+<li><strong>平均置信 94.9</strong> —— 和之前命令行跑出来的 95.0 一致，说明界面层没有引入任何失真。</li>
+<li><strong>43 张无文字</strong>（42.6%），和之前的审计结论完全对上：这些是表情/图片气泡。</li>
+<li><strong>1.63 张/秒</strong>，比之前测的 2.8 张/秒慢——因为这一轮<strong>每张都现算了 cv2 指纹</strong>（老数据文件名里没有指纹），纯 OCR 那份 2.8 的账没错。真实场景里文件名带指纹后，这项开销就省了。</li>
+</ul>
+<p>导出的 JSON 长这样（截取）：</p>
+<pre><code class="language-json">{
+  &quot;kind&quot;: &quot;qingyun_ocr_studio&quot;,
+  &quot;host&quot;: &quot;vefaas-…-sandbox&quot;,
+  &quot;created&quot;: &quot;20261209-130231&quot;,
+  &quot;source_dir&quot;: &quot;/home/user/crops101&quot;,
+  &quot;stat&quot;: { &quot;n&quot;: 101, &quot;uniq&quot;: 16, &quot;dup&quot;: 85, &quot;empty&quot;: 43,
+            &quot;avg_conf&quot;: 94.9, &quot;sec&quot;: 61.9, &quot;rps&quot;: 1.63, &quot;dedup&quot;: true },
+  &quot;rows&quot;: [ { &quot;file&quot;: &quot;1796113513272-left-450-294.png&quot;,
+              &quot;fp&quot;: &quot;1cecc19b1e667199&quot;, &quot;conf&quot;: 100.0, &quot;ms&quot;: 2617,
+              &quot;text&quot;: &quot;2&quot;, &quot;dup&quot;: false }, … ]
+}
+</code></pre>
+<hr>
+<h2>四、文字怎么回传——四条通道，只有两条真能用</h2>
+<p>这是您问的核心。先把&quot;理想设计&quot;否掉：<strong>&quot;云主机跑 OCR，识别完 POST 回内网台账&quot;这条路走不通</strong>，因为云主机连不到 192.168.1.x。所以只剩下面这些：</p>
+<h3>通道 A：人拿走（现在就能用，零配置）</h3>
+<p>界面上两个按钮就是干这个的：</p>
+<ul>
+<li><strong>复制纯文字</strong>：把去重后的文字拼成一段，进浏览器剪贴板。云电脑里能复制，就能粘到任何地方。</li>
+<li><strong>导出 JSON / CSV</strong>：落到 <code>~/ocr-out/ocr-&lt;时间戳&gt;.json</code>，云电脑文件面板能下载。</li>
+</ul>
+<p>适合：一次性补一批、核对几十条。这也是<strong>最不容易出错</strong>的方式——数据不出云主机，也不进任何中间人。</p>
+<h3>通道 B：我（Agent）读取后写入系统（当前实际用法）</h3>
+<p>我在会话里读云主机上的产物，再写进 CRM / 台账。这条路已经在用，101 张审计就是这么做的。<strong>它是&quot;人在环&quot;的，不是自动的</strong>——能保证准确，但每批都要有人触发。</p>
+<h3>通道 C：SMTP 邮件（实测可用，可自动化）</h3>
+<p><code>465</code> 通，所以可以由云主机<strong>主动</strong>把结果 JSON 当附件发到指定邮箱。写十几行就行：</p>
+<pre><code class="language-python">import smtplib, ssl
+from email.message import EmailMessage
+msg = EmailMessage()
+msg[&quot;Subject&quot;] = &quot;OCR 批处理结果&quot;
+msg[&quot;From&quot;] = SENDER
+msg[&quot;To&quot;] = RECEIVER
+msg.set_content(&quot;见附件&quot;)
+msg.add_attachment(open(path, &quot;rb&quot;).read(), maintype=&quot;application&quot;,
+                   subtype=&quot;json&quot;, filename=&quot;ocr.json&quot;)
+with smtplib.SMTP_SSL(&quot;smtp.qq.com&quot;, 465, context=ssl.create_default_context()) as s:
+    s.login(SENDER, AUTH_CODE)      # 授权码，不是登录密码
+    s.send_message(msg)
+</code></pre>
+<p>代价：需要一组邮箱授权码，且<strong>邮件通道不适合传大附件</strong>（几十张图的结果 JSON 也就几十 KB，够用）。</p>
+<h3>通道 D：公网对象存储中转（可自动化，但要密钥和钱）</h3>
+<p>OSS 域名可达（返回 403 是正常响应，说明连通）。云主机 PUT 上去，本地轮询 GET 下来。这是唯一能做到&quot;全自动、双向&quot;的路，但要有 AK/SK、要开 bucket、要管生命周期。<strong>除非要日均几千张，否则不值当。</strong></p>
+<h3>一张表收口</h3>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>通不通</th>
+<th>自动化</th>
+<th>代价</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 人拿走（剪贴板/导出）</td>
+<td>通</td>
+<td>否</td>
+<td>0</td>
+<td><strong>默认就用这个</strong></td>
+</tr>
+<tr>
+<td>B Agent 读取写入</td>
+<td>通</td>
+<td>半自动</td>
+<td>0</td>
+<td>批量复盘用</td>
+</tr>
+<tr>
+<td>C SMTP 465</td>
+<td><strong>通</strong></td>
+<td>是</td>
+<td>邮箱授权码</td>
+<td>需要&quot;无人值守批处理&quot;时上</td>
+</tr>
+<tr>
+<td>D OSS 中转</td>
+<td>通</td>
+<td>是</td>
+<td>密钥+费用</td>
+<td>日均上千张再考虑</td>
+</tr>
+<tr>
+<td>POST 回内网 8080/8082</td>
+<td><strong>不通</strong></td>
+<td>—</td>
+<td>—</td>
+<td>别设计</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>五、那到底该把界面放哪：三个位置，我推荐第二个</h2>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>速度</th>
+<th>数据合规</th>
+<th>回传</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 云电脑上（现在这个）</td>
+<td>1.63~2.8 张/秒</td>
+<td>图要先进云主机</td>
+<td>靠 A/B 通道</td>
+<td><strong>批量复盘、临时任务</strong></td>
+</tr>
+<tr>
+<td>② 本地 I7-2 上</td>
+<td><strong>3.5 张/秒（快 1.28×）</strong></td>
+<td>原始数据不出内网</td>
+<td>直接写本地库，零回传</td>
+<td><strong>实时链路、日常用</strong></td>
+</tr>
+<tr>
+<td>③ 嵌进 CRM 现有 Tauri 窗口</td>
+<td>同 ②</td>
+<td>同 ②</td>
+<td>同 ②</td>
+<td>最终形态</td>
+</tr>
+</tbody>
+</table>
+<p>理由很直白：</p>
+<ol>
+<li><strong>本地更快</strong>——之前同引擎对比，本地 265ms/张，云主机 349ms/张。云主机只有 2 vCPU，本地 8 线程。</li>
+<li><strong>本地没有回传问题</strong>——识别完直接写 SQLite，不用绕任何通道。</li>
+<li><strong>工厂原始数据不出内网</strong>——这是 QY-VM-01 登记卡上写死的红线。截图里是客户对话，往云端送本身就要慎重。</li>
+</ol>
+<p>所以定位建议是：<strong>云电脑这版当&quot;离线批处理工作台&quot;和&quot;工具原型&quot;，日常识图放本地，最终嵌进 CRM。</strong></p>
+<hr>
+<h2>六、已知短板（现在这版）</h2>
+<ul>
+<li><strong>单任务串行</strong>：有 <code>ENGINE_LOCK</code>，两个任务不能并行。2 vCPU 上并行也没收益（onnxruntime 已经吃满），但界面会显示&quot;已有任务在跑&quot;。</li>
+<li><strong>只监听 127.0.0.1</strong>：本来就是给自己用的，没做鉴权。<strong>不要改成 0.0.0.0</strong>——这台机器虽然没入站，但没必要开这个口子。</li>
+<li><strong>手写体弱</strong>：PP-OCR 对印刷体 95 分，对手写潦草字会掉到 50~60（上面那个 <code>出</code>，53.5 分，就是偏难的样本）。</li>
+<li><strong>不做表格结构</strong>：只出文字，不出行列关系。要还原微信聊天气泡的左右归属，还得靠 CRM 里已有的 side 判定。</li>
+<li><strong>没有开机自启</strong>：现在是我手动拉起来的，重启云主机会没。</li>
+</ul>
+<hr>
+<h2>七、下一步（等您点方向）</h2>
+<ol>
+<li><strong>就把这版留在云电脑上</strong>当批量工具 —— 我加一个开机自启 + 目录书签就行；</li>
+<li><strong>移植到本地 I7-2</strong> —— 同一份代码几乎不用改（把 RapidOCR 换成 Windows 那套），快 1.28×，回传问题消失；</li>
+<li><strong>嵌进 CRM</strong> —— 在现有 Tauri 窗口里加一个&quot;批量识图&quot;页签，和 <code>crop-queue</code> 打通。</li>
+</ol>
+<p>我的建议是 2 → 3 走，1 留着当备用。</p>
+<hr>
+<p><em>工具位置：云主机 <code>/home/user/Doubao/chats/38451527874252034/ocr_studio.py</code>，监听 <code>127.0.0.1:7861</code>，当前在跑。产物目录 <code>~/ocr-out/</code>。</em></p>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
