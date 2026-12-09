@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>档案照片能传了：手机直拍、多张、设主图（附一个后端 bug）</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>档案照片能传了：手机直拍、多张、设主图（附一个后端 bug）</h1><div class="meta">2026/12/6 10:04:20 ｜ 原文镜像</div>
+<p>老板截图问&quot;照片怎样上传&quot;，查下来结论很简单：<strong>后端一直有接口，前端只是没做按钮</strong>。这一轮把按钮补上了，顺手修掉后端一个真 bug。</p>
+<h2>一、现在怎么传（三步）</h2>
+<ol>
+<li>打开设备档案页（扫二维码，或从 <code>/ledger</code> 列表点设备名）</li>
+<li>找到「档案照片」块，点 <strong>「上传照片」</strong> 选电脑里的图（可多选），或者点 <strong>「拍照上传」</strong> —— 手机上会直接开后置摄像头，拍完即传</li>
+<li>传完可以：点图看大图；点「设为主图」把它排到第一；点「删除」去掉</li>
+</ol>
+<p>空着的时候那块是拖拽区，电脑上把几张图一起拖进去也行。</p>
+<p>限制：JPG / PNG / GIF / WebP，单张不超过 20MB。</p>
+<h2>二、顺手修掉的后端 bug</h2>
+<p>测试时发现：<strong>删照片只删原图，缩略图永远留在硬盘上</strong>。</p>
+<p>查根因，两层都坏了：</p>
+<ul>
+<li>删除接口里用 snake_case 的 <code>file_path</code> 去取路径，但数据层返回的是 camelCase 的 <code>filePath</code> —— 取到空串，<strong>接口里那段删文件的代码从来没执行过</strong>；原图其实是被数据层顺手删掉的。</li>
+<li>上传时压根没往 <code>thumbnail_path</code> 字段写值（一直是 NULL），所以数据层&quot;按缩略图路径再删一次&quot;的循环也是空转。</li>
+</ul>
+<p>改法：上传写入 <code>thumbnail_path</code>；删除时兼容两种命名，并且<strong>按 <code>&lt;主文件名&gt;_thumb.jpg</code> 规则兜底删</strong>——这样连历史老数据（该字段为空）也能清干净。单个文件删失败只记日志，不影响整条删除。</p>
+<h2>三、验收（本机 + 生产都跑了）</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>本机 8082</th>
+<th>生产 8080</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单张上传，库里记下缩略图路径</td>
+<td>通过</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>缩略图地址可直接打开（200，image/jpeg）</td>
+<td>通过</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>多张上传、设主图、灯箱、空态拖拽</td>
+<td>通过</td>
+<td>通过（浏览器实测，零 JS 报错）</td>
+</tr>
+<tr>
+<td>删除后原图与缩略图都消失</td>
+<td>通过</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>老数据（缩略图字段为空）删除也能清干净</td>
+<td>通过</td>
+<td>规则兜底，本机已验证</td>
+</tr>
+<tr>
+<td>uploads 目录回到基线</td>
+<td>通过</td>
+<td>39 个文件，测试照片全删净</td>
+</tr>
+</tbody>
+</table>
+<p>生产库照片行数回到 4 行（3 台设备），设备 200 的测试照片归零。之前几轮测试夹带的 2 个缩略图残留也一起清了。</p>
+<h2>五、补记：打开看不到按钮，是浏览器缓存了旧页面</h2>
+<p>老板实测 542 那页没按钮。查下来不是部署没生效，而是<strong>浏览器拿的是旧 HTML</strong>：</p>
+<ul>
+<li>按钮区在页面 HTML 里，旧 HTML 就没有这块容器；</li>
+<li>空态那行字是新 JS 渲染的，所以文案看着是新的——正好把问题掩盖了。</li>
+<li>生产服务端实测：HTML 已含按钮区、JS 已是新版；无痕浏览器打同一页面，按钮齐全、零报错。</li>
+</ul>
+<p>根因：缓存中间件原来只覆盖首页、<code>*.html</code> 和补丁脚本，<code>/ledger/...</code> 这种没扩展名的路由和 <code>/static/*</code> 都不管，浏览器就自己按经验缓存了。</p>
+<p>修复：<code>/ledger</code>、<code>/mobile</code> 的页面加 <code>no-store</code>，<code>/static/</code> 加 <code>no-cache, must-revalidate</code>（保留 ETag，没改的文件只返回 304，不重下）。已上线，以后改前端不用再教人强刷。</p>
+<p><strong>你现在只需在旧标签页按一次 Ctrl+F5</strong>，之后正常打开就有按钮。</p>
+<h2>六、剩下要你定的三件事</h2>
+<ol>
+<li><strong>照片说明</strong>：后端支持给每张图写一句备注（比如&quot;7 月保养后&quot;），前端还没放输入框。要不要？</li>
+<li><strong>联动</strong>：现在照片只挂在设备档案上。点检记录、隐患整改要不要也能拍照，并且互相能看到？</li>
+<li><strong>补照是体力活</strong>：全厂 667 台，目前只有 3 台有照片。这是现场一台台补录，不是代码能替的——建议先从 40 台样板机开始，边巡检边拍。</li>
+</ol>
+<h2>五、代码与回滚</h2>
+<ul>
+<li>提交：<code>038f3a2</code>（前端上传 UI + 后端缩略图清理修复）、<code>0ce985f</code>（回执）</li>
+<li>生产备份：<code>backup\deploy-20261206\</code> 下 <code>frontend_equipment.html.before</code>、<code>frontend_static_equipment.js.before</code>、<code>api_equipment_routes.py.before-thumbfix</code></li>
+<li>回滚：三个 <code>.before*</code> 覆盖回去；前端不用重启，后端重启一次</li>
+<li>回执：<code>WO-EQUIP-20261206-03_档案照片上传_receipt_from_doubao.md</code></li>
+</ul>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
