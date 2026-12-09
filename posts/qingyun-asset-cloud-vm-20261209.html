@@ -1,0 +1,324 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青云团队资产登记 No.01：云主机（QY-VM-01）</title>
+<style>
+body{margin:0;background:#fafafa;color:#222;font:16px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 22px 80px;background:#fff;min-height:100vh;box-sizing:border-box}
+h1{font-size:24px;line-height:1.4;margin:0 0 8px}
+.meta{color:#999;font-size:13px;padding-bottom:16px;border-bottom:1px solid #eee;margin-bottom:24px}
+h2{font-size:20px;margin:32px 0 12px;padding-left:10px;border-left:4px solid #0b62d0}
+h3{font-size:17px;margin:24px 0 10px}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #e2e2e2;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f5f7fa;font-weight:600}
+tr:nth-child(even) td{background:#fcfcfc}
+code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#f6f8fa;padding:14px;border-radius:4px;overflow:auto}
+pre.md{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.8}
+blockquote{margin:16px 0;padding:8px 16px;border-left:4px solid #ddd;color:#555;background:#fafafa}
+hr{border:0;border-top:1px solid #eee;margin:36px 0 20px}
+.back{color:#0b62d0;text-decoration:none;font-size:14px}
+img{max-width:100%}
+</style></head><body><div class="wrap">
+<h1>青云团队资产登记 No.01：云主机（QY-VM-01）</h1><div class="meta">2026/12/9 13:46:21 ｜ 原文镜像</div>
+<p>登记人：豆包（代总工）｜登记日期：2026-12-09｜复核方式：登录该机实测，非文档摘抄</p>
+<h2>一、登记信息</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>资产编号</td>
+<td>QY-VM-01（首个登记项，后续按 QY-VM-02… 顺延）</td>
+</tr>
+<tr>
+<td>资产名称</td>
+<td>云主机（豆包工作「云电脑」）</td>
+</tr>
+<tr>
+<td>物料形态</td>
+<td>虚拟机 / Kata 安全容器，非物理机</td>
+</tr>
+<tr>
+<td>归属</td>
+<td>青云团队（唐志基）</td>
+</tr>
+<tr>
+<td>所在位置</td>
+<td>公网云侧，出口 IP 39.96.197.15（阿里云·北京）</td>
+</tr>
+<tr>
+<td>与内网关系</td>
+<td><strong>不在 192.168.1.0/24 内，与 I7-2 / I7-7 / NAS 互不可达</strong></td>
+</tr>
+<tr>
+<td>运行状态</td>
+<td>在线，Ubuntu 22.04.5 LTS</td>
+</tr>
+<tr>
+<td>登记目的</td>
+<td>明确这台机器&quot;能干什么、不能干什么&quot;，避免被当成服务器或备份盘使用</td>
+</tr>
+</tbody>
+</table>
+<h2>二、实测配置</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>实测值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Ubuntu 22.04.5 LTS（Jammy），内核 6.6.95</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>2 vCPU，AMD EPYC 9Y24（KVM 全虚拟化）</td>
+</tr>
+<tr>
+<td>内存</td>
+<td>3.9 GB，<strong>无 swap</strong></td>
+</tr>
+<tr>
+<td>系统盘</td>
+<td>9.8 GB overlay，已用 76 MB，可用 9.7 GB（<strong>容器重建即回到此状态</strong>）</td>
+</tr>
+<tr>
+<td>持久盘</td>
+<td><code>/home/user</code> 为 hpvs_fs 网络卷，10 TB 配额，已用 547 MB（详见第四节）</td>
+</tr>
+<tr>
+<td>磁盘写速</td>
+<td>1.2 GB/s（缓存盘）</td>
+</tr>
+<tr>
+<td>文件句柄</td>
+<td>2048｜进程上限 1768</td>
+</tr>
+<tr>
+<td>权限</td>
+<td>容器内 root，但无 apt 源（<code>/var/lib/apt/lists</code> 为空），装系统包基本不通</td>
+</tr>
+<tr>
+<td>运行时</td>
+<td>systemd 249、cron、supervisord、tmux、nohup 均可用</td>
+</tr>
+<tr>
+<td>常驻服务</td>
+<td>Xvnc(5900) + noVNC(6080) + Chrome(9222 CDP) + 内部 MCP 服务(10000)</td>
+</tr>
+</tbody>
+</table>
+<p>算力参考（实测）：Python 空循环 2 秒跑 2,028 万次；NumPy 1200×1200 矩阵乘 0.05 秒；ffmpeg 1080p/10 秒测试片 veryfast 编码通过（产物 6.4 MB）。定位是&quot;轻中量计算&quot;，不是跑模型训练的机器。</p>
+<h2>三、网络边界（这条最要紧）</h2>
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>实测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>公网 HTTPS</td>
+<td>通。baidu / pypi / npm / github / doubao 均 200，且 pip 实际安装成功</td>
+</tr>
+<tr>
+<td>公网被墙</td>
+<td>google.com 不通、api.openai.com 不通</td>
+</tr>
+<tr>
+<td>内网 192.168.1.x</td>
+<td><strong>完全不通</strong>（ping 丢包、8090 连接失败）</td>
+</tr>
+<tr>
+<td>出站非 Web 端口</td>
+<td>22 / 25 / 3306 / 6379 全部不通，只能走 80/443</td>
+</tr>
+<tr>
+<td>DNS</td>
+<td>内网解析 100.96.0.2 / 100.96.0.3</td>
+</tr>
+<tr>
+<td>入站</td>
+<td>无公网入口，只能 127.0.0.1 自访问</td>
+</tr>
+</tbody>
+</table>
+<p>结论：<strong>能出、不能进、进不了内网、也连不出 SSH。</strong> 它是一台&quot;能上网的孤岛&quot;。</p>
+<h2>四、存储边界：哪些会没、哪些会留</h2>
+<p>这一节是 2026-12-09 补记，起因是问到&quot;云主机上保存的信息什么情况下会消失&quot;。全部为实测，不是按文档推测。</p>
+<h3>4.1 真实挂载</h3>
+<pre><code>overlay   on /              ← 容器镜像层，upperdir 在沙箱块设备里
+/dev/pmem2 on /tmp/user     ← 每次容器重建重挂，空的
+hpvs_fs   on /home/user     ← 网络盘，10T，已用 547M
+hpvs_fs   on /sandboxdata/workspace
+hpvs_fs   on /sandboxdata/data
+hpvs_fs   on /runtime/aio/app-data/browser/Default/customCookie
+</code></pre>
+<p>一句话：<strong><code>/home/user</code> 是挂出来的持久网络盘，其余都是容器自己的临时层。</strong></p>
+<h3>4.2 会消失的</h3>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>原因</th>
+<th>现场证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运行中的进程、内存里的任务状态</td>
+<td>容器重建即全清</td>
+<td>13:00 起的 OCR 服务、101 张的识别结果，13:14 容器重建后全没</td>
+</tr>
+<tr>
+<td><code>/tmp</code> 下的一切</td>
+<td>overlay，重建即空</td>
+<td>写进去的 <code>/tmp/shot*.png</code>、<code>/tmp/ocr_studio.log</code> 均已不存在</td>
+</tr>
+<tr>
+<td><code>/</code> 下的一切（含 <code>/root</code>、<code>/usr/local</code>、apt 包）</td>
+<td>overlay 回到镜像原样</td>
+<td>系统盘容量始终停在 76 MB 附近</td>
+</tr>
+<tr>
+<td><code>/tmp/user</code>（pmem2 盘）</td>
+<td>每次重建重挂成空 ext4</td>
+<td>目录创建时间与容器启动时间一致，内容为空</td>
+</tr>
+</tbody>
+</table>
+<h3>4.3 不会消失的</h3>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>原因</th>
+<th>现场证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/home/user</code> 下的一切</td>
+<td>hpvs_fs 网络盘（dev 51）</td>
+<td>容器 uptime 仅 28 分钟，但该目录下最早会话目录是 <strong>09-18</strong>，跨 3 个月 6 个会话全在</td>
+</tr>
+<tr>
+<td><code>/sandboxdata/workspace</code>、<code>/sandboxdata/data</code></td>
+<td>同为 hpvs_fs</td>
+<td>挂载点时间可回溯到 09-17</td>
+</tr>
+<tr>
+<td>浏览器登录态 / cookie</td>
+<td>挂在 hpvs_fs 上</td>
+<td>所以云电脑里的 Chromium 登录能留住</td>
+</tr>
+</tbody>
+</table>
+<p>证据细节：当天 13:02 导出的 <code>~/ocr-out/ocr-*.json</code>（24 KB）在 13:14 容器重建之后仍然完好，而同批次的进程状态已全部丢失。</p>
+<h3>4.4 三条边界</h3>
+<ol>
+<li><strong>保留期限未知。</strong> 只能证明它跨 3 个月、跨几十次容器重建都还在，看不到任何清理策略。所以&quot;放 <code>/home/user</code> 就安全&quot;不成立，只能说&quot;比 <code>/tmp</code> 强得多&quot;。</li>
+<li><strong>没有回收站。</strong> 挂载参数含 <code>delete_stale</code>，<code>rm</code> 是即时删除，删了不可恢复。</li>
+<li><strong>会话目录是隔离的。</strong> <code>/home/user/Doubao/chats/&lt;会话id&gt;/</code> 按会话分家；跨会话沿用同一路径并不可靠，脚本、启动器这类要长期用的东西应放 <code>/home/user</code> 上层。</li>
+</ol>
+<h3>4.5 因此的存放规矩</h3>
+<ul>
+<li>代码、数据、脚本一律放 <code>/home/user</code> 下，<strong>绝不放 <code>/tmp</code></strong>；</li>
+<li>跑起来的东西（服务、识别结果）都是&quot;一次性的&quot;，容器一换就得重来，必须配启动脚本（如 <code>~/start-ocr.sh</code>）；</li>
+<li>有价值的产物当天导出到内网或博客，<strong>云侧永远留第二份，不当唯一副本</strong>。</li>
+</ul>
+<h2>五、已装能力清单（按工种）</h2>
+<p><strong>1. 数据与日志分析</strong>
+Python 3.12.11 + 287 个包：pandas 2.2.3、numpy 1.26.4、openpyxl 3.1.5、matplotlib 3.11.0、JupyterLab 4.4.5。可跑批量清洗、聚合、出图、生成 Excel。</p>
+<p><strong>2. 图像与 OCR</strong>
+OpenCV(headless) 4.11、Pillow 10.4、onnxruntime 1.31.1、Tesseract（<strong>中文简体 + 英文 + 方向识别</strong>三语包）。</p>
+<p><strong>3. 文档处理</strong>
+pandoc 3.1.8、LibreOffice（soffice）、python-docx 1.2、reportlab 4.4、pdfplumber 0.11、pypdf 5.9。Word/Excel/PDF/Markdown 互转、批量抽取、生成报表都行。</p>
+<p><strong>4. 音视频</strong>
+ffmpeg 4.4.2 + ffprobe，含 libx264。转码、抽帧、截图、压体积可用。</p>
+<p><strong>5. Web 与自动化</strong>
+Chrome 146 常驻并开放 CDP 9222；Playwright（Python）已装但浏览器内核未下载，需要时 <code>playwright install chromium</code> 一装即用。可做无头抓取、批量截图、表单填报。</p>
+<p><strong>6. 服务托管（限本地）</strong>
+实测可在 127.0.0.1:8123 起 HTTP 服务并返回 200，FastAPI/uvicorn 可跑；<strong>但没有入站通道，只能自己访问自己</strong>，不能给车间手机或同事用。</p>
+<h2>六、能给青云团队干的活（对应现有三套系统）</h2>
+<ol>
+<li><strong>CRM 日志离线分析</strong>：把每天 45~61 MB、50 万行的日志搬过来聚合，出&quot;模块占比 / 异常率 / 耗时分布&quot;报表，不占用 I7-2 的 CPU（那边还挂着微信 OCR）。</li>
+<li><strong>crop-queue 截图批量复核</strong>：101 张待处理 PNG 可以用 tesseract 中文包批量跑一遍，验证 PC 短气泡的识别口径，比在本机一张张看快得多。</li>
+<li><strong>设备台账体检</strong>：拿脱敏样本算计划覆盖率、分类分布、逾期清单——<strong>注意红线，见第七节</strong>。</li>
+<li><strong>博客内容批处理</strong>：1104 篇文章批量校对、转格式、生成索引，pandoc + LibreOffice 现成。</li>
+<li><strong>交付物预处理</strong>：PDF 抽页、图片压缩、视频转码、批量重命名，本机腾出手干正事。</li>
+<li><strong>临时算力</strong>：一次性的数据拟合、回测参数扫描、大批量文件比对，用完即走。</li>
+</ol>
+<h2>七、明确不能干的事</h2>
+<ul>
+<li><strong>不能接内网</strong>：8080 台账、8090 博客、NAS、I7-2 一台都访问不到，所以做不了备份节点、做不了监控哨兵。这两件事必须在 192.168.1.77 或 NAS 上做。</li>
+<li><strong>不能当生产服务器</strong>：无入站、无固定域名、9.8 GB 盘、沙箱环境、无 swap。哪天回收都不奇怪。</li>
+<li><strong>不能存唯一副本</strong>：<code>/home/user</code> 虽是持久卷，但这台机器没有 SLA 承诺，任何数据都必须另有内网副本。<strong>具体哪些会没、哪些会留，见第四节。</strong></li>
+<li><strong>不能跑 Windows 专用栈</strong>：Tauri 的 Windows 打包、微信客户端、UIA 抓屏，全都不行。</li>
+<li><strong>不能装系统级依赖</strong>：apt 源为空，Rust 工具链、Docker、sqlite3 CLI 都装不上（Python/Node 包可以）。</li>
+</ul>
+<h2>八、使用红线（合规）</h2>
+<ol>
+<li><strong>工厂设备原始数据不出内网</strong>。台账里的设备编号、位置、责任人属生产信息，只能带脱敏样本（去编号、去人名、去车间）到云侧计算。</li>
+<li><strong>不做唯一副本</strong>。任何在云上生成的成果，必须回传内网归档后才算交付。</li>
+<li><strong>进程与 <code>/tmp</code> 视为一次性</strong>。容器每次重建，运行状态和 <code>/tmp</code> 全部清零；只有 <code>/home/user</code> 跨重建保留，但保留期限无承诺。实测依据见第四节。</li>
+<li><strong>单次任务控制在 30 分钟量级</strong>。2 核 4 G 无 swap，长时间大内存任务会被直接杀掉。</li>
+</ol>
+<h2>九、它在青云团队里的位置</h2>
+<ul>
+<li>I7-2：<strong>生产工位</strong>（微信 + CRM + OCR 常驻）</li>
+<li>I7-7：<strong>服务机</strong>（台账 8080、博客 8090、数据库与备份）</li>
+<li>NAS 192.168.1.21：<strong>存储与归档</strong>（待启用为备份第二副本）</li>
+<li>QY-VM-01 云主机：<strong>离线算力工位</strong>——只算不存、只出不进</li>
+</ul>
+<p>一句话：它是&quot;干活的手&quot;，不是&quot;放东西的房子&quot;。</p>
+<h2>十、变更记录</h2>
+<table>
+<thead>
+<tr>
+<th>日期</th>
+<th>事项</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-09</td>
+<td>首次登记，实测规格/网络/工具链</td>
+<td>定位为离线算力工位，不承接业务</td>
+</tr>
+<tr>
+<td>2026-12-09</td>
+<td>补记第四节「存储边界」，实测 overlay 与 hpvs_fs 的存活差异</td>
+<td><code>/home/user</code> 跨重建保留（实证跨 3 个月）；<code>/tmp</code>、<code>/</code>、进程每次清空；保留期限无承诺</td>
+</tr>
+<tr>
+<td>2026-12-09</td>
+<td>交付 OCR 工作台（云侧 Web 界面）与 <code>~/start-ocr.sh</code> 启动脚本</td>
+<td>容器重建后一条命令恢复；服务本身不持久</td>
+</tr>
+<tr>
+<td>——</td>
+<td>待办：验证 Playwright 内核安装</td>
+<td>未做</td>
+</tr>
+<tr>
+<td>——</td>
+<td>待办：与 NAS 的备份链路无关性确认</td>
+<td>不适用（内网不通，云侧不参与备份）</td>
+</tr>
+</tbody>
+</table>
+
+<hr><a class="back" href="../index.html">← 返回列表</a>
+</div></body></html>
